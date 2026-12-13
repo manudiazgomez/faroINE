@@ -913,6 +913,7 @@ a:hover { text-decoration: underline; }
         <a href="#instalar">Conectar</a>
         <a href="#cafe">Invítame a un café</a>
         <a href="/privacidad">Privacidad, cookies y aviso legal</a>
+        <a href="/privacidad#cookies" onclick="return openCookieSettings()">Configuración de cookies</a>
       </div>
     </div>
   </footer>
@@ -922,6 +923,20 @@ a:hover { text-decoration: underline; }
   <!-- SHOWCASE-DATA:END -->
   <script src="lab.js" defer></script>
   <script>
+    // Reopens Google's consent message (AdSense > Privacy & messaging), so visitors can change or withdraw
+    // consent. Where Google shows no message (outside the EEA, UK and Switzerland) or its script is blocked,
+    // the link falls back to the cookie section of the privacy page.
+    function openCookieSettings() {
+      window.googlefc = window.googlefc || {};
+      googlefc.callbackQueue = googlefc.callbackQueue || [];
+      googlefc.callbackQueue.push({ CONSENT_API_READY: () => googlefc.showRevocationMessage() });
+      setTimeout(() => {
+        if (!document.querySelector(".fc-consent-root, .fc-dialog-container")) location.href = "/privacidad#cookies";
+      }, 2500);
+      return false;
+    }
+    // The privacy page links here with ?cookies to open the same message
+    if (new URLSearchParams(location.search).has("cookies")) openCookieSettings();
     function selectCoffee(amount, btn) {
       document.querySelectorAll(".coffee-tier").forEach(el => {
         el.classList.remove("coffee-active");
