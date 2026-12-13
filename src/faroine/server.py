@@ -191,6 +191,24 @@ for _path in ASSETS:
 PUBLIC_URL = os.environ.get("FAROINE_PUBLIC_URL", "https://faroine.es").rstrip("/")
 
 
+@mcp.custom_route("/ads.txt", methods=["GET"])
+async def ads_txt(request: Request) -> Response:
+    """Google AdSense's list of sellers authorised to show ads here."""
+    path = os.path.join(WEB_DIR, "ads.txt")
+    if not os.path.exists(path):
+        return Response(status_code=404)
+    return FileResponse(path, media_type="text/plain; charset=utf-8", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@mcp.custom_route("/privacidad", methods=["GET"])
+@mcp.custom_route("/privacy", methods=["GET"])
+async def privacy(request: Request) -> Response:
+    path = os.path.join(WEB_DIR, "privacidad.html")
+    if not os.path.exists(path):
+        return Response(status_code=404)
+    return FileResponse(path, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-cache"})
+
+
 @mcp.custom_route("/robots.txt", methods=["GET"])
 async def robots(request: Request) -> Response:
     """Crawl the page; skip the MCP endpoint and the page's data feed, which are not pages."""
@@ -211,6 +229,7 @@ async def sitemap(request: Request) -> Response:
     xml = ('<?xml version="1.0" encoding="UTF-8"?>\n'
            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
            f"  <url><loc>{PUBLIC_URL}/</loc>{lastmod}</url>\n"
+           f"  <url><loc>{PUBLIC_URL}/privacidad</loc></url>\n"
            "</urlset>\n")
     return Response(xml, media_type="application/xml", headers={"Cache-Control": "public, max-age=86400"})
 

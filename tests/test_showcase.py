@@ -67,6 +67,8 @@ async def test_nothing_yet_returns_none():
 def http(monkeypatch, tmp_path):
     (tmp_path / "index.html").write_text("<!DOCTYPE html><title>FaroINE</title>")
     (tmp_path / "lab.js").write_text("console.log(1)")
+    (tmp_path / "ads.txt").write_text("google.com, pub-1, DIRECT, f08c47fec0942fa0\n")
+    (tmp_path / "privacidad.html").write_text("<!DOCTYPE html><title>Privacidad</title>")
     monkeypatch.setattr(server, "WEB_DIR", str(tmp_path))
     app = server.mcp.streamable_http_app(stateless_http=True)
     return lambda: httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
@@ -106,3 +108,14 @@ async def test_robots_and_sitemap(http):
         sm = await c.get("/sitemap.xml")
         assert sm.status_code == 200 and sm.headers["content-type"].startswith("application/xml")
         assert "<loc>https://faroine.es/</loc>" in sm.text and "<lastmod>" in sm.text
+        assert "<loc>https://faroine.es/privacidad</loc>" in sm.text
+
+
+async def test_ads_txt_and_privacy_page(http):
+    async with http() as c:
+        ads = await c.get("/ads.txt")
+        assert ads.status_code == 200 and ads.text.startswith("google.com, pub-")
+        assert ads.headers["content-type"].startswith("text/plain")
+        for path in ("/privacidad", "/privacy"):
+            page = await c.get(path)
+            assert page.status_code == 200 and "Privacidad" in page.text

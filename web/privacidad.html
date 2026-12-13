@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacidad, cookies y aviso legal · FaroINE</title>
+  <meta name="description"
+    content="Política de privacidad, uso de cookies publicitarias (Google AdSense), protección de datos (RGPD) y aviso legal de FaroINE (faroine.es)." />
+  <link rel="canonical" href="https://faroine.es/privacidad" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta name="google-adsense-account" content="ca-pub-6104189559634194" />
+  <style>
+    /* FaroINE palette (see index.html): red #C91B27, amber #FEC118, light yellow #FEE8AD, ink #18181B */
+    :root { --ink: #18181b; --ink-2: #6e6e73; --red: #c91b27; --bg: #f5f5f7; --line: rgb(0 0 0 / 0.08); --soft: #fff8e1; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.6;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Helvetica Neue", Arial, sans-serif; }
+    a { color: var(--red); }
+    a:focus-visible { outline: 3px solid #0071e3; outline-offset: 2px; border-radius: 4px; }
+    header { background: rgb(255 255 255 / 0.85); border-bottom: 1px solid var(--line); }
+    .bar { max-width: 52rem; margin: 0 auto; padding: 0.75rem 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    .bar img { height: 2.5rem; width: auto; display: block; }
+    .back { font-weight: 500; text-decoration: none; white-space: nowrap; }
+    main { max-width: 52rem; margin: 2rem auto 3rem; padding: 0 1.25rem; }
+    article { background: #fff; border-radius: 22px; padding: clamp(1.5rem, 4vw, 3rem); box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 10px 30px rgb(0 0 0 / 0.05); }
+    h1 { font-size: clamp(1.75rem, 1.3rem + 2vw, 2.5rem); line-height: 1.15; letter-spacing: -0.03em; margin: 0 0 0.5rem; }
+    .meta { color: var(--ink-2); font-size: 0.9375rem; margin: 0 0 2rem; }
+    h2 { font-size: 1.25rem; letter-spacing: -0.015em; margin: 2.25rem 0 0.5rem; }
+    p, li { color: #3f3f46; }
+    ul { padding-left: 1.25rem; }
+    li + li { margin-top: 0.5rem; }
+    .note { background: var(--soft); border-left: 4px solid #fec118; padding: 0.875rem 1rem; border-radius: 0 12px 12px 0; }
+    footer { text-align: center; color: var(--ink-2); font-size: 0.875rem; padding: 0 1.25rem 2.5rem; }
+  </style>
+</head>
+
+<body>
+  <header>
+    <div class="bar">
+      <a href="/" aria-label="FaroINE, inicio"><img src="/logo.png" alt="FaroINE" width="600" height="150" /></a>
+      <a class="back" href="/">← Volver a FaroINE</a>
+    </div>
+  </header>
+
+  <main>
+    <article>
+      <h1>Privacidad, cookies y aviso legal</h1>
+      <p class="meta">Última actualización: 13 de diciembre de 2026 · Sitio web: <a href="https://faroine.es">https://faroine.es</a></p>
+
+      <h2>1. Qué es FaroINE</h2>
+      <p>
+        <strong>FaroINE</strong> es una herramienta gratuita que conecta asistentes de inteligencia artificial (Claude,
+        ChatGPT, Copilot y otros) con las estadísticas públicas del Instituto Nacional de Estadística mediante el
+        estándar abierto Model Context Protocol (MCP). Los datos se obtienen en el momento de la consulta con la API
+        pública oficial del INE.
+      </p>
+      <p class="note">
+        FaroINE es un <strong>proyecto independiente, no afiliado al INE</strong> ni a ningún otro organismo público,
+        y no cuenta con su respaldo. Fuente de los datos: INE, Instituto Nacional de Estadística
+        (<a href="https://www.ine.es" rel="noopener">www.ine.es</a>). La información tiene carácter divulgativo y
+        técnico; para usos oficiales, consulte siempre la publicación original del INE.
+      </p>
+
+      <h2>2. Datos personales (RGPD y LOPDGDD)</h2>
+      <p>FaroINE no pide registro, cuenta ni claves de acceso, y no tiene formularios que recojan datos personales.</p>
+      <ul>
+        <li><strong>Servidor MCP (<code>/mcp</code>):</strong> recibe solo las peticiones técnicas que envía su
+          asistente (operación, tabla, filtros y periodo) y las reenvía a la API del INE para devolver las cifras. No
+          guarda el contenido de sus conversaciones ni de sus preguntas, que se quedan en su asistente de IA.</li>
+        <li><strong>Registros técnicos:</strong> como cualquier sitio web, el proveedor de alojamiento (Railway) conserva
+          durante un tiempo limitado registros de acceso (dirección IP, fecha y hora, dirección solicitada) para la
+          seguridad y el buen funcionamiento del servicio. No se usan para identificar a nadie ni para publicidad.</li>
+        <li><strong>Web informativa:</strong> solo se tratan los datos técnicos de navegación y las cookies descritas
+          en el punto 3, según el consentimiento que usted indique en el mensaje de consentimiento.</li>
+      </ul>
+
+      <h2>3. Cookies y publicidad de terceros (Google AdSense)</h2>
+      <p>
+        Este sitio usa <strong>Google AdSense</strong>, servicio de publicidad de Google Ireland Limited / Google LLC,
+        para ayudar a pagar los servidores en la nube que mantienen FaroINE gratuito.
+      </p>
+      <ul>
+        <li>Los proveedores terceros, incluido Google, usan cookies para mostrar anuncios basados en las visitas
+          anteriores del usuario a este sitio web o a otros sitios de Internet.</li>
+        <li>Las cookies publicitarias permiten a Google y a sus socios mostrar anuncios basados en las visitas de los
+          usuarios a este y a otros sitios de Internet.</li>
+        <li>Si accede desde el Espacio Económico Europeo, el Reino Unido o Suiza, puede aceptar o rechazar las cookies
+          publicitarias y de medición en el mensaje de consentimiento que aparece al entrar, gestionado por una
+          plataforma certificada por Google. Si las rechaza, pueden mostrarse anuncios no personalizados.</li>
+        <li>Puede desactivar la publicidad personalizada en cualquier momento en la
+          <a href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer">configuración de anuncios de Google</a>
+          o en <a href="https://www.aboutads.info" target="_blank" rel="noopener noreferrer">www.aboutads.info</a>.</li>
+        <li>Más información: <a href="https://policies.google.com/technologies/partner-sites?hl=es" target="_blank"
+            rel="noopener noreferrer">cómo utiliza Google la información de los sitios que usan sus servicios</a>.</li>
+      </ul>
+
+      <h2>4. Otros servicios de terceros</h2>
+      <ul>
+        <li><strong>Google Fonts:</strong> la página carga la tipografía Inter desde los servidores de Google, que
+          reciben la dirección IP del navegador para servirla.</li>
+        <li><strong>Buy Me a Coffee:</strong> el botón «Invitar ahora» lleva a buymeacoffee.com. Si decide hacer una
+          aportación, el pago y sus datos los gestiona esa plataforma según su propia política de privacidad;
+          FaroINE no recibe sus datos de pago.</li>
+        <li><strong>INE:</strong> las consultas a las estadísticas se hacen desde el servidor de FaroINE, no desde su
+          navegador; el INE no recibe datos suyos.</li>
+      </ul>
+
+      <h2>5. Sus derechos</h2>
+      <p>
+        De acuerdo con el Reglamento General de Protección de Datos (RGPD), puede ejercer sus derechos de acceso,
+        rectificación, supresión, limitación y oposición, y retirar en cualquier momento su consentimiento a las
+        cookies desde el mensaje de consentimiento o desde la configuración de su navegador. También puede reclamar
+        ante la Agencia Española de Protección de Datos (<a href="https://www.aepd.es" rel="noopener">www.aepd.es</a>).
+      </p>
+
+      <h2>6. Aviso legal</h2>
+      <p>
+        FaroINE se ofrece gratuitamente y «tal cual». Las cifras proceden del INE en el momento de la consulta, pero
+        pueden contener errores de transmisión o de interpretación por parte de los asistentes de IA: compruebe los
+        datos importantes en el enlace a la tabla original que acompaña a cada respuesta. FaroINE no se hace
+        responsable de las decisiones tomadas a partir de esa información. Los nombres INE e Instituto Nacional de
+        Estadística pertenecen a su titular y se usan solo para indicar la fuente de los datos.
+      </p>
+    </article>
+  </main>
+
+  <footer>
+    <strong>FaroINE</strong>. Proyecto independiente, no afiliado al INE. Fuente de los datos:
+    <a href="https://www.ine.es" rel="noopener">INE, Instituto Nacional de Estadística</a>.
+  </footer>
+</body>
+
+</html>
