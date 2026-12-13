@@ -356,7 +356,7 @@
   };
   const provName = (n) => ({ "Araba/Álava": "Álava", "Santa Cruz de Tenerife": "S. C. de Tenerife" })[n] || short(n.split("/")[0]);
   const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
-  const NEUTRAL = [58, 58, 60], GAIN = [242, 194, 122], LOSS = [108, 180, 228];
+  const NEUTRAL = [63, 63, 70], GAIN = [254, 193, 24], LOSS = [108, 180, 228]; // amber gain, blue loss: tell apart for colour-blind readers
   const tileRGB = (c, maxAbs) => mix(NEUTRAL, c >= 0 ? GAIN : LOSS, Math.sqrt(Math.min(1, Math.abs(c) / maxAbs)));
   const isLight = ([r, g, b]) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.45;
 
@@ -473,13 +473,13 @@ void main(){
   float dust = mote * cone * fall * 1.4 * ON;
   float lampGlow = exp(-length(d) / S * 30.) * 1.6 + exp(-length(d) / S * 5.) * .22;
   float spot = exp(-length(p - G) / S * 11.) * .45 * ON;
-  // TogaMCP dark (#1d1d1f) with its --glow-dark: amber top left, blue bottom right
+  // FaroINE dark (#18181b) with its --glow-dark: amber top left, red bottom right
   vec2 u = p / R;
-  vec3 bg = vec3(.098, .098, .106) + vec3(.012) * fbm(p / S * 1.2 + T * .008);
-  bg += vec3(.96, .62, .04) * .07 * smoothstep(.75, 0., length((u - vec2(0., 1.)) * vec2(1., .8)));
-  bg += vec3(.01, .47, .72) * .07 * smoothstep(.7, 0., length(u - vec2(1., 0.)));
+  vec3 bg = vec3(.094, .094, .106) + vec3(.012) * fbm(p / S * 1.2 + T * .008);
+  bg += vec3(1., .76, .09) * .07 * smoothstep(.75, 0., length((u - vec2(0., 1.)) * vec2(1., .8)));
+  bg += vec3(.79, .11, .15) * .08 * smoothstep(.7, 0., length(u - vec2(1., 0.)));
   float stars = step(.9985, h(floor(p / 2.))) * (.4 + .6 * sin(T + h(floor(p)) * 9.)) * (p.y / R.y);
-  vec3 amber = vec3(.95, .76, .48); // --color-on-dark-accent #f2c27a
+  vec3 amber = vec3(1., .91, .68); // the logo's beam, light yellow #fee8ad
   vec3 col = bg + amber * (beam + lampGlow + spot) + vec3(1., .93, .8) * dust * .8 + vec3(.9) * stars * .15;
   col = 1. - exp(-col * 1.35);
   C = vec4(col, 1.);
@@ -573,7 +573,11 @@ void main(){
       if (on && focus) b.focus();
     });
     const go = () => render(key, st.started);
-    if (document.startViewTransition && !reduce.matches) document.startViewTransition(go); else go();
+    if (document.startViewTransition && !reduce.matches) {
+      // a quick second click skips the first transition; that rejection is expected, not an error
+      const vt = document.startViewTransition(go);
+      vt.ready.catch(() => {}); vt.finished.catch(() => {});
+    } else go();
   }
 
   function target() {

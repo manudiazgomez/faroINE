@@ -16,6 +16,10 @@
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="es_ES" />
   <meta name="twitter:card" content="summary" />
+  <meta property="og:image" content="https://faroine.es/icon-512.png" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -35,8 +39,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
-/* FaroINE · design system taken from TogaMCP (same owner): system SF Pro, #f5f5f7 grey, #1d1d1f ink,
- * white rounded cards, pills, amber accent. The FaroINE additions are at the end. */
+/* FaroINE · layout and components from TogaMCP (same owner): system SF Pro, #f5f5f7 grey, white rounded
+ * cards, pills. Colours from the FaroINE logo: red #C91B27, amber #FEC118, light yellow #FEE8AD,
+ * ink #18181B. Red is for text accents and the lighthouse; amber fills only (too light for text on white).
+ * The FaroINE additions are at the end. */
 
 :root {
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Helvetica Neue", Arial, sans-serif;
@@ -45,52 +51,52 @@
   --color-bg: #f5f5f7;
   --color-surface: #ffffff;
   --color-sunken: #f5f5f7;
-  --color-ink: #1d1d1f;
+  --color-ink: #18181b;
   --color-ink-2: #6e6e73;
   --color-line: rgb(0 0 0 / 0.08);
   --color-line-strong: rgb(0 0 0 / 0.16);
   --color-chip: rgb(0 0 0 / 0.06);
-  --color-brand: #c89a53;
-  --color-accent: #a6520a;
-  --color-accent-soft: #fff8eb;
-  --color-accent-line: #e0a54a;
+  --color-brand: #fec118;
+  --color-accent: #c91b27;
+  --color-accent-soft: #fff8e1;
+  --color-accent-line: #fec118;
   --color-focus: #0071e3;
   --color-on-ink: #ffffff;
-  --color-ink-hover: #3a3a3c;
-  --color-dark: #1d1d1f;
+  --color-ink-hover: #3f3f46;
+  --color-dark: #18181b;
   --color-on-dark: #f5f5f7;
   --color-on-dark-2: #a1a1a6;
   --color-on-dark-line: rgb(255 255 255 / 0.18);
-  --color-on-dark-accent: #f2c27a;
+  --color-on-dark-accent: #fec118;
   --color-header: rgb(255 255 255 / 0.78);
   --color-backdrop: rgb(0 0 0 / 0.42);
-  --color-selection: #fde7b8;
+  --color-selection: #fee8ad;
 
-  --color-amber-50: #fff8eb;
-  --color-amber-100: #fdecc8;
-  --color-amber-200: #f7d48f;
-  --color-amber-400: #fbbf24;
-  --color-amber-500: #f59e0b;
-  --color-amber-900: #7c3a0a;
+  --color-amber-50: #fff8e1;
+  --color-amber-100: #fee8ad;
+  --color-amber-200: #fed96b;
+  --color-amber-400: #fec118;
+  --color-amber-500: #e5a800;
+  --color-amber-900: #6b4500;
   --color-green: #04875f;
   --color-green-soft: #dcf7ea;
   --color-green-ink: #065f46;
   --color-blue: #0277b8;
   --color-blue-soft: #e0f2fe;
   --color-blue-ink: #075985;
-  --color-rose: #d61a47;
-  --color-rose-soft: #ffe4e8;
-  --color-rose-ink: #9f1239;
+  --color-rose: #c91b27;
+  --color-rose-soft: #fde4e5;
+  --color-rose-ink: #9a141d;
   --color-gpt: #0a6b53;
   --color-gpt-soft: #ddf3ec;
   --color-claude: #974226;
   --color-claude-soft: #fbe7df;
   --color-copilot: #1d5fd6;
   --color-copilot-soft: #e1ebfd;
-  --glow-hero: radial-gradient(55% 60% at 18% 0%, #fde3b0 0%, rgb(253 227 176 / 0) 70%), radial-gradient(45% 55% at 88% 8%, #d8ecfb 0%, rgb(216 236 251 / 0) 70%), radial-gradient(40% 45% at 55% 100%, #fbe1e6 0%, rgb(251 225 230 / 0) 70%);
-  --glow-dark: radial-gradient(60% 80% at 0% 0%, rgb(245 158 11 / 0.28) 0%, rgb(245 158 11 / 0) 60%), radial-gradient(50% 70% at 100% 100%, rgb(2 119 184 / 0.25) 0%, rgb(2 119 184 / 0) 60%);
-  --glow-warm: linear-gradient(180deg, #fff3dc 0%, #fffaf0 55%, #ffffff 100%);
-  --shadow-glow: 0 1px 2px rgb(0 0 0 / 0.04), 0 18px 50px rgb(217 119 6 / 0.16);
+  --glow-hero: radial-gradient(55% 60% at 18% 0%, #fee8ad 0%, rgb(254 232 173 / 0) 70%), radial-gradient(45% 55% at 88% 8%, #fff3d1 0%, rgb(255 243 209 / 0) 70%), radial-gradient(40% 45% at 55% 100%, #fbe3e4 0%, rgb(251 227 228 / 0) 70%);
+  --glow-dark: radial-gradient(60% 80% at 0% 0%, rgb(254 193 24 / 0.22) 0%, rgb(254 193 24 / 0) 60%), radial-gradient(50% 70% at 100% 100%, rgb(201 27 39 / 0.22) 0%, rgb(201 27 39 / 0) 60%);
+  --glow-warm: linear-gradient(180deg, #fff3d1 0%, #fffaeb 55%, #ffffff 100%);
+  --shadow-glow: 0 1px 2px rgb(0 0 0 / 0.04), 0 18px 50px rgb(254 193 24 / 0.22);
 
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 10px 30px rgb(0 0 0 / 0.05);
   --shadow-raised: 0 1px 3px rgb(0 0 0 / 0.12);
@@ -186,7 +192,7 @@ a:hover { text-decoration: underline; }
 /* Hero */
 .hero { background: var(--glow-hero), var(--color-bg); padding-block: clamp(3.5rem, 2rem + 6vw, 7rem) clamp(4rem, 2rem + 6vw, 7.5rem); text-align: center; }
 .hero__tagline { margin: 0; text-wrap: balance; font-size: var(--text-hero); font-weight: 700; color: var(--color-ink); letter-spacing: -0.04em; line-height: 1.02; }
-.hero .lead { margin: 1.25rem auto 0; max-width: 46rem; color: var(--color-accent); font-weight: 500; font-size: var(--text-lead); line-height: 1.35; letter-spacing: -0.015em; }
+.hero .lead { margin: 1.25rem auto 0; max-width: 46rem; color: var(--color-ink); font-weight: 500; font-size: var(--text-lead); line-height: 1.35; letter-spacing: -0.015em; }
 .lead { font-size: var(--text-lead); line-height: 1.35; color: var(--color-ink-2); letter-spacing: -0.015em; }
 .address { margin: clamp(2rem, 1rem + 3vw, 3rem) auto 0; max-width: 44rem; padding: 0.75rem 0.75rem 0.75rem clamp(1.25rem, 1rem + 1.5vw, 2rem); text-align: left; box-shadow: var(--shadow-glow); }
 .address__row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
@@ -354,7 +360,9 @@ a:hover { text-decoration: underline; }
 .foot { border-top: 1px solid var(--color-line); padding-block: 2.5rem 3rem; font-size: 0.875rem; color: var(--color-ink-2); }
 .foot__grid { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem 3rem; flex-wrap: wrap; }
 .foot__mark { display: grid; gap: 0.75rem; max-width: 30rem; }
-.foot__mark img { height: 3.5rem; width: auto; }
+.foot__mark img { height: 3.5rem; width: auto; justify-self: start; }
+.nav__logo { display: block; height: 2.75rem; width: auto; } /* the tagline in the logo needs the height */
+@media (max-width: 560px) { .nav__logo { height: 2.25rem; } }
 .foot__mark strong { color: var(--color-ink); }
 .foot__links { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
 .foot__links a, .foot__links button { color: var(--color-ink-2); background: none; border: 0; padding: 0; font: inherit; cursor: pointer; transition: color 160ms ease; }
@@ -436,21 +444,21 @@ a:hover { text-decoration: underline; }
 .skill__tag { align-self: flex-start; padding: 0.15rem 0.6rem; border-radius: var(--radius-pill); background: var(--tag-bg); color: var(--tag-ink); font-size: 0.8125rem; font-weight: 600; }
 
 /* The lab: a lighthouse beam over live charts */
-.lab { position: relative; isolation: isolate; overflow: hidden; margin: 0; border-radius: var(--radius-card); --series-1: var(--color-on-dark-accent); --series-1-deep: var(--color-brand); --series-2: #6cb4e4; --series-3: var(--color-on-dark-2);
+.lab { position: relative; isolation: isolate; overflow: hidden; margin: 0; border-radius: var(--radius-card); --series-1: var(--color-on-dark-accent); --series-1-deep: #e5a800; --series-2: #f26b73; --series-3: var(--color-on-dark-2);
   background: var(--color-dark); color: var(--color-on-dark); display: grid; grid-template-columns: clamp(4.5rem, 2rem + 6vw, 8.5rem) minmax(0, 1fr); box-shadow: var(--shadow-sheet); }
 .lab__beam, .lab__css-beam { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 .lab__css-beam { display: none; }
 .lab--css .lab__beam { display: none; }
 .lab--css .lab__css-beam { display: block; background:
-  conic-gradient(from calc(var(--beam-a, 120deg) - 9deg) at var(--beam-x, 10%) var(--beam-y, 12%), rgb(200 154 83 / 0.38), rgb(200 154 83 / 0) 18deg, transparent 0),
-  radial-gradient(circle at var(--beam-x, 10%) var(--beam-y, 12%), rgb(242 194 122 / 0.85), rgb(242 194 122 / 0) 4rem),
+  conic-gradient(from calc(var(--beam-a, 120deg) - 9deg) at var(--beam-x, 10%) var(--beam-y, 12%), rgb(254 232 173 / 0.38), rgb(254 232 173 / 0) 18deg, transparent 0),
+  radial-gradient(circle at var(--beam-x, 10%) var(--beam-y, 12%), rgb(254 232 173 / 0.85), rgb(254 232 173 / 0) 4rem),
   var(--glow-dark), var(--color-dark); }
 .lab__tower { align-self: end; width: 100%; height: min(100%, 30rem); }
-.tower__body { fill: #2c2c2e; stroke: rgb(255 255 255 / 0.08); }
+.tower__body { fill: #c91b27; stroke: rgb(255 255 255 / 0.08); }
 .tower__band { stroke: rgb(255 255 255 / 0.07); stroke-width: 6; }
-.tower__lantern { fill: #3a3a3c; stroke: rgb(242 194 122 / 0.5); }
-.tower__roof { fill: #2c2c2e; }
-.lab__lamp { fill: #fff8eb; filter: drop-shadow(0 0 6px var(--color-on-dark-accent)); }
+.tower__lantern { fill: #3f3f46; stroke: rgb(254 232 173 / 0.5); }
+.tower__roof { fill: #c91b27; }
+.lab__lamp { fill: #fff8e1; filter: drop-shadow(0 0 6px var(--color-on-dark-accent)); }
 .lab__body { padding: clamp(1.25rem, 0.8rem + 2vw, 2.5rem) clamp(1.25rem, 0.8rem + 2vw, 2.75rem) clamp(1.25rem, 0.8rem + 2vw, 2.25rem) 0; display: grid; gap: 1.5rem; min-width: 0; }
 .lab__body { grid-template-columns: minmax(0, 1fr); }
 .lab__top > .seg { min-width: 0; max-width: 100%; scrollbar-width: none; }
@@ -515,7 +523,7 @@ a:hover { text-decoration: underline; }
 .line__label { fill: #fff; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .peak { opacity: 0; transition: opacity 500ms; }
 .peak.is-on { opacity: 1; }
-.peak__line { stroke: rgb(242 194 122 / 0.6); stroke-dasharray: 2 3; }
+.peak__line { stroke: rgb(254 193 24 / 0.6); stroke-dasharray: 2 3; }
 .peak__text { fill: var(--series-1); font-size: 12px; font-weight: 600; }
 
 /* pyramid */
@@ -537,7 +545,7 @@ a:hover { text-decoration: underline; }
 .tile { opacity: 0.08; transition: opacity 500ms ease, filter 300ms; }
 .tile.is-lit { opacity: 1; }
 .tile.is-hot .tile__box { stroke: #fff; stroke-width: 2; }
-.tile__name { fill: rgb(29 29 31 / 0.8); font-size: 10.5px; font-weight: 600; letter-spacing: -0.01em; }
+.tile__name { fill: rgb(24 24 27 / 0.8); font-size: 10.5px; font-weight: 600; letter-spacing: -0.01em; }
 .tile__value { fill: var(--color-ink); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .tile--dark .tile__name { fill: var(--color-on-dark-2); }
 .tile--dark .tile__value { fill: var(--color-on-dark); }
@@ -571,18 +579,19 @@ a:hover { text-decoration: underline; }
 </head>
 
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="i-cup" viewBox="0 0 32 32"><path class="ic-steam" d="M11 3.5c-1.4 1.8 1.4 2.9 0 4.8"/><path class="ic-steam" d="M15.5 2.5c-1.4 1.8 1.4 2.9 0 4.8"/><path class="ic-steam" d="M20 3.5c-1.4 1.8 1.4 2.9 0 4.8"/><ellipse class="ic-saucer" cx="15.5" cy="27.2" rx="12.5" ry="2.3"/><path class="ic-line" d="M23.2 14.2h1.6a3.4 3.4 0 0 1 0 6.8h-2.4"/><path class="ic-cup" d="M6.5 11.5h16.7v6.2a7.6 7.6 0 0 1-7.6 7.6h-1.5a7.6 7.6 0 0 1-7.6-7.6z"/><path class="ic-coffee" d="M7.3 12.3h15.1v1.9H7.3z"/></symbol><symbol id="i-croissant" viewBox="0 0 32 32"><path class="ic-croissant" d="M3.5 21.5c0.8-6.6 6-11.6 12.5-11.6s11.7 5 12.5 11.6c-1.7 1.1-3.7 0.6-4.9-0.9-0.9 2.6-3.9 4-7.6 4s-6.7-1.4-7.6-4c-1.2 1.5-3.2 2-4.9 0.9z"/><path class="ic-line" d="M11.6 11c1.1 3.2 1.1 7.4-0.1 11.2M20.4 11c-1.1 3.2-1.1 7.4 0.1 11.2M16 10v14.2"/></symbol></svg>
   <a class="skip" href="#main">Saltar al contenido</a>
 
   <header class="nav">
     <div class="container nav__bar">
       <a href="#" class="nav__mark" aria-label="FaroINE, inicio">
-        <!-- Cuando el logo esté listo: <img src="logo.png" alt="FaroINE" width="800" height="340" /> en lugar del texto -->
-        <span class="wordmark">Faro<span>INE</span></span>
+        <img class="nav__logo" src="logo.png" alt="FaroINE" width="600" height="150" />
       </a>
       <div class="nav__end">
         <nav class="nav__links" aria-label="Secciones">
           <a href="#ejemplos">Ejemplos</a>
           <a href="#ventajas">Qué aporta</a>
+          <a href="#cafe" class="nav__support">Apoyar</a>
           <a href="#faq">Preguntas</a>
         </nav>
         <a href="#instalar" class="btn btn--small">Conectar<span class="nav__more"> en la nube</span></a>
@@ -592,6 +601,7 @@ a:hover { text-decoration: underline; }
       <a href="#ejemplos">Ejemplos</a>
       <a href="#ventajas">Qué aporta</a>
       <a href="#instalar">Conectar en la nube</a>
+      <a href="#cafe">Apoyar</a>
       <a href="#faq">Preguntas</a>
     </nav>
   </header>
@@ -817,6 +827,40 @@ a:hover { text-decoration: underline; }
       </div>
     </section>
 
+    <section id="cafe" class="section section--warm" aria-labelledby="cafe-title">
+      <div class="container offer">
+        <div class="offer__text">
+          <svg class="ic offer__cup" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#i-cup"/></svg>
+          <h2 id="cafe-title">¿FaroINE te ha ahorrado una tarde buscando tablas hoy?</h2>
+          <p><strong>FaroINE es 100% gratuito</strong> porque los datos del INE son públicos. Si te ha ayudado a preparar un informe, un artículo o una presentación, <strong>invítame a un café</strong> para ayudar a costear los servidores en la nube.</p>
+        </div>
+        <div class="offer__list">
+          <ul class="tiers" aria-label="Elige tu aportación">
+            <li><button type="button" class="coffee-tier" aria-pressed="false" onclick="selectCoffee(3, this)">
+              <span class="tier__icon" aria-hidden="true"><svg class="ic" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#i-cup"/></svg></span>
+              <span class="tier__name">Café cortado <span class="tier__chosen">(elegido)</span></span>
+              <span class="tier__line">Por una cifra encontrada</span>
+              <span class="tier__price">3 €</span>
+            </button></li>
+            <li><button type="button" class="coffee-tier coffee-active" aria-pressed="true" onclick="selectCoffee(5, this)">
+              <span class="tier__icon" aria-hidden="true"><svg class="ic" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#i-cup"/></svg><svg class="ic" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#i-croissant"/></svg></span>
+              <span class="tier__name">Desayuno con datos <span class="tier__chosen">(elegido)</span></span>
+              <span class="tier__line">El favorito de los analistas</span>
+              <span class="tier__price">5 €</span>
+            </button></li>
+            <li><button type="button" class="coffee-tier" aria-pressed="false" onclick="selectCoffee(15, this)">
+              <span class="tier__icon tier__icon--three" aria-hidden="true"><svg class="ic" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#i-cup"/></svg><svg class="ic" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#i-cup"/></svg><svg class="ic" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#i-cup"/></svg></span>
+              <span class="tier__name">Ronda para el equipo <span class="tier__chosen">(elegido)</span></span>
+              <span class="tier__line">Tras cerrar el informe</span>
+              <span class="tier__price">15 €</span>
+            </button></li>
+          </ul>
+          <a id="coffee-cta-link" class="btn" href="https://buymeacoffee.com/manud" target="_blank" rel="noopener noreferrer"><svg class="ic ic-mono" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#i-cup"/></svg>Invitar ahora (<span id="coffee-amount">5</span>&nbsp;€) en Buy Me a Coffee</a>
+          <p class="offer__fine">Aportación puntual y voluntaria, sin suscripciones. Pago seguro en un clic.</p>
+        </div>
+      </div>
+    </section>
+
     <section id="faq" class="section" aria-labelledby="faq-title">
       <div class="container faq">
         <div class="faq__head">
@@ -856,12 +900,13 @@ a:hover { text-decoration: underline; }
   <footer class="foot">
     <div class="container foot__grid">
       <div class="foot__mark">
-        <span class="wordmark">Faro<span>INE</span></span>
+        <img src="logo.png" alt="FaroINE" width="600" height="150" loading="lazy" />
         <p><strong>FaroINE</strong>. Proyecto independiente, no afiliado al INE. Fuente de los datos: <a href="https://www.ine.es" rel="noopener">INE, Instituto Nacional de Estadística</a>.</p>
       </div>
       <div class="foot__links">
         <a href="#faq">Preguntas frecuentes</a>
         <a href="#instalar">Conectar</a>
+        <a href="#cafe">Invítame a un café</a>
       </div>
     </div>
   </footer>
@@ -871,6 +916,15 @@ a:hover { text-decoration: underline; }
   <!-- SHOWCASE-DATA:END -->
   <script src="lab.js" defer></script>
   <script>
+    function selectCoffee(amount, btn) {
+      document.querySelectorAll(".coffee-tier").forEach(el => {
+        el.classList.remove("coffee-active");
+        el.setAttribute("aria-pressed", "false");
+      });
+      btn.classList.add("coffee-active");
+      btn.setAttribute("aria-pressed", "true");
+      document.getElementById("coffee-amount").textContent = amount;
+    }
     function copyPrompt(id, btn) {
       const text = document.getElementById(id).innerText.trim().replace(/^["«]|["»]$/g, '');
       const prev = btn.dataset.label || btn.innerText;
