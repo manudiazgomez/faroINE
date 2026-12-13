@@ -94,6 +94,7 @@ Streamable HTTP) and `/api/showcase`. Railway builds it as it is and sets `PORT`
 | `FAROINE_TRANSPORT` | `streamable-http` | `stdio` for local clients |
 | `FAROINE_HOST` | `0.0.0.0` | Interface to bind |
 | `FAROINE_WEB_DIR` | `/app/web` | Folder with the home page |
+| `FAROINE_PUBLIC_URL` | `https://faroine.es` | Address used in `sitemap.xml` and `robots.txt` |
 
 ## Data source
 

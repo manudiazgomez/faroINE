@@ -96,3 +96,13 @@ async def test_showcase_endpoint(http, monkeypatch):
     async with http() as c:
         r = await c.get("/api/showcase")
         assert r.status_code == 503
+
+
+async def test_robots_and_sitemap(http):
+    async with http() as c:
+        robots = await c.get("/robots.txt")
+        assert robots.status_code == 200 and robots.headers["content-type"].startswith("text/plain")
+        assert "Disallow: /mcp" in robots.text and "Sitemap: https://faroine.es/sitemap.xml" in robots.text
+        sm = await c.get("/sitemap.xml")
+        assert sm.status_code == 200 and sm.headers["content-type"].startswith("application/xml")
+        assert "<loc>https://faroine.es/</loc>" in sm.text and "<lastmod>" in sm.text

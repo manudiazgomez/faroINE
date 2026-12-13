@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import datetime as dt
 import functools
 import os
 from typing import Annotated, Any
@@ -16,7 +17,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 from pydantic import Field
 from starlette.requests import Request
-from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from starlette.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 
 from faroine.ine import IneClient, IneError
 from faroine.showcase import ShowcaseCache, build_showcase
@@ -183,6 +184,35 @@ async def _asset(request: Request) -> Response:
 
 for _path in ASSETS:
     mcp.custom_route(_path, methods=["GET"])(_asset)
+
+
+# ---------- search engines ----------
+
+PUBLIC_URL = os.environ.get("FAROINE_PUBLIC_URL", "https://faroine.es").rstrip("/")
+
+
+@mcp.custom_route("/robots.txt", methods=["GET"])
+async def robots(request: Request) -> Response:
+    """Crawl the page; skip the MCP endpoint and the page's data feed, which are not pages."""
+    return PlainTextResponse(
+        "User-agent: *\nAllow: /\nDisallow: /mcp\nDisallow: /api/\n\n"
+        f"Sitemap: {PUBLIC_URL}/sitemap.xml\n",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+@mcp.custom_route("/sitemap.xml", methods=["GET"])
+async def sitemap(request: Request) -> Response:
+    """One page. lastmod is when index.html last changed (the deploy that changed it)."""
+    path = os.path.join(WEB_DIR, "index.html")
+    stamp = os.path.getmtime(path) if os.path.exists(path) else None
+    lastmod = (f"<lastmod>{dt.datetime.fromtimestamp(stamp, dt.timezone.utc).date().isoformat()}</lastmod>"
+               if stamp else "")
+    xml = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+           f"  <url><loc>{PUBLIC_URL}/</loc>{lastmod}</url>\n"
+           "</urlset>\n")
+    return Response(xml, media_type="application/xml", headers={"Cache-Control": "public, max-age=86400"})
 
 
 @mcp.custom_route("/api/showcase", methods=["GET"])
