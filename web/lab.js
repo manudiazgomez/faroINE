@@ -581,8 +581,12 @@
     for (let k = 0; k < 100; k++) {
       const x = gx + (k % 10) * cell + (cell - hs) / 2, y = gy + Math.floor(k / 10) * cell + (cell - hs) / 2;
       svg("path", { d: housePath(x, y, hs), class: "house" }, s);
-      houses.push({ lit: svg("path", { d: housePath(x, y, hs), class: "house__lit", opacity: 0 }, s), cx: x + hs / 2, cy: y + hs / 2 });
+      houses.push({ lit: svg("path", { d: housePath(x, y, hs), class: "house__lit", opacity: 0 }, s), x, y, cx: x + hs / 2, cy: y + hs / 2 });
     }
+    // the last, partly lit house fills from the bottom, like a level, so 23,6 reads as 23 houses and most of one more
+    const clip = svg("clipPath", { id: "house-level" }, svg("defs", {}, s));
+    const level = svg("rect", { x: 0, y: 0, width: hs, height: 0 }, clip);
+    const part = svg("path", { d: "", class: "house__lit house__lit--part", "clip-path": "url(#house-level)" }, s);
     const maxPct = R[0].pct;
     const barX = lx + (narrow ? 150 : Math.min(190, lw * 0.5)), barW = Math.max(40, lw - (barX - lx) - 58);
     const rows = R.map((r, j) => {
@@ -596,10 +600,14 @@
     let shown = R[0], value = R[0].pct, active = 0;
     const paint = (v, place, j) => {
       value = v; shown = place; active = j;
-      houses.forEach((h, k) => h.lit.setAttribute("opacity", clamp(v - k, 0, 1).toFixed(2)));
+      const full = Math.floor(v), frac = v - full;
+      houses.forEach((h, k) => h.lit.setAttribute("opacity", k < full ? 1 : 0));
+      const h = houses[Math.min(full, 99)];
+      part.setAttribute("d", full < 100 && frac > 0.01 ? housePath(h.x, h.y, hs) : "");
+      level.setAttribute("x", h.x); level.setAttribute("width", hs);
+      level.setAttribute("y", (h.y + hs * (1 - frac)).toFixed(2)); level.setAttribute("height", (hs * frac).toFixed(2));
       name.textContent = place.province ? `${place.name} · ${place.province}` : place.name;
-      const whole = Math.round(v);
-      sub.textContent = `De cada 100 viviendas, ${whole} ${whole === 1 ? "es turística" : "son turísticas"}`;
+      sub.textContent = `De cada 100 viviendas, ${nf1.format(v)} son turísticas`;
       rows.forEach((row, i) => row.g.classList.toggle("is-on", i === j));
       $("lab-title").textContent = pct(v);
     };
