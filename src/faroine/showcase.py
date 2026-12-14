@@ -88,6 +88,98 @@ def _province_change(res: dict) -> dict:
     return {"table": res["table_id"], "url": res["url"], "from": first, "to": last, "provinces": rows}
 
 
+# regions whose name is also a province's (Cantabria, La Rioja…) count as provinces; INE repeats their series
+_ONE_PROVINCE = {"Ceuta", "Melilla", "Cantabria", "Balears, Illes", "Rioja, La"}
+_NOT_PROVINCES = {"Total Nacional", *(r for r in REGIONS if r not in _ONE_PROVINCE)}
+FLOWS_SHOWN = 60  # province-to-province routes drawn on the map
+MIN_TOURIST_HOMES = 500  # leaves out villages where a handful of homes make a huge percentage
+
+
+def _trips(res: dict) -> dict:
+    """Monthly tourist trips between provinces, measured with mobile phones (table 53267)."""
+    pairs: dict[tuple[str, str], dict[str, float]] = {}
+    months: set[str] = set()
+    for s in res["series"]:
+        parts = [x.strip() for x in s["name"].split(". ")]
+        if len(parts) < 3:
+            continue
+        o, d = parts[1], parts[2]
+        if o in _NOT_PROVINCES or d in _NOT_PROVINCES or o == d:
+            continue
+        vals = {x["period"]: x["value"] for x in s["data"] if x["value"] is not None}
+        pairs[(o, d)] = vals
+        months |= set(vals)
+    M = sorted(months)
+    provinces = sorted({p for pair in pairs for p in pair})
+    idx = {p: i for i, p in enumerate(provinces)}
+    series = {k: [round(v.get(m, 0)) for m in M] for k, v in pairs.items()}
+    inbound = {p: [0] * len(M) for p in provinces}
+    origins: dict[str, list[list[tuple[int, int]]]] = {p: [[] for _ in M] for p in provinces}
+    for (o, d), vals in series.items():
+        for i, v in enumerate(vals):
+            inbound[d][i] += v
+            origins[d][i].append((v, idx[o]))
+    top = sorted(series.items(), key=lambda kv: -sum(kv[1]))[:FLOWS_SHOWN]
+    return {
+        "table": res["table_id"], "url": res["url"], "months": M, "provinces": provinces,
+        "total": [sum(inbound[p][i] for p in provinces) for i in range(len(M))],
+        "inbound": [inbound[p] for p in provinces],
+        # the three provinces each destination receives most tourists from, per month: [origin index, trips]
+        "from": [[[[o, v] for v, o in sorted(origins[p][i], reverse=True)[:3]] for i in range(len(M))] for p in provinces],
+        "flows": [{"o": idx[o], "d": idx[d], "v": v} for (o, d), v in top],
+    }
+
+
+def _flip_article(name: str) -> str:
+    """'Oliva, La' -> 'La Oliva', as people write it."""
+    m = re.fullmatch(r"(.+), (La|El|Los|Las|Les|Els|Es|Sa|Ses|O|A|Os|As|Illes)", name)
+    return f"{m.group(2)} {m.group(1)}" if m else name
+
+
+def _tourist_homes(share: dict, homes: dict, places: list[dict], provinces: dict) -> dict:
+    """Municipalities where tourist homes are the largest share of all homes (tables 39366 and 39363)."""
+    # INE lists each region, then each of its provinces followed by its municipalities (5-digit codes).
+    # Region and province codes overlap (07 is both Castilla y León and Illes Balears), so a
+    # municipality's province is the last 2-digit entry before it, not a code lookup.
+    by_name: dict[str, list[dict]] = {}
+    province = ""
+    for v in places:
+        code = v.get("code") or ""
+        if len(code) == 2:
+            province = v["name"]
+        elif len(code) == 5:
+            by_name.setdefault(v["name"], []).append({**v, "province": province})
+
+    def latest(res: dict) -> dict[str, list[tuple[float, str]]]:
+        out: dict[str, list[tuple[float, str]]] = {}
+        for s in res["series"]:
+            pts = [x for x in s["data"] if x["value"] is not None]
+            if pts:
+                out.setdefault(s["name"].split(". ")[0], []).append((pts[-1]["value"], pts[-1]["period"]))
+        return out
+
+    pct, count = latest(share), latest(homes)
+    rows = []
+    for name, places_named in by_name.items():
+        if len(places_named) != 1 or name not in pct or name not in count:
+            continue  # homonyms cannot be told apart in INE's series names: leave them out
+        (p, period), (n, _) = pct[name][0], count[name][-1]
+        if n >= MIN_TOURIST_HOMES:
+            rows.append({"name": _flip_article(name), "province": _flip_article(places_named[0]["province"]),
+                         "pct": p, "homes": round(n), "period": period})
+    rows.sort(key=lambda r: -r["pct"])
+    nat = provinces["series"][0] if provinces["series"] else {"data": []}
+    nat_pts = [x for x in nat["data"] if x["value"] is not None]
+    return {
+        "table": share["table_id"], "url": share["url"], "period": rows[0]["period"] if rows else None,
+        "spain": {"pct": nat_pts[-1]["value"] if nat_pts else None, "homes": round(count["Total Nacional"][0][0])
+                  if "Total Nacional" in count else None},
+        "trend": [{"p": x["period"], "d": x["date"], "v": x["value"]} for x in nat_pts],
+        "top": rows[:12],
+        "min_homes": MIN_TOURIST_HOMES,
+    }
+
+
 async def build_showcase(client: IneClient) -> dict[str, Any]:
     """Fetch every figure the showcase draws. Raises IneError if INE fails."""
     housing, cpi, jobless, ages, provinces = await asyncio.gather(
@@ -101,6 +193,15 @@ async def build_showcase(client: IneClient) -> dict[str, Any]:
         # population of each province, 2002 to today
         client.table_data(56945, {"Edad simple": ["Todas las edades"], "Sexo": ["Total"]},
                           last=None, date_from="2002", max_series=100),
+    )
+    trips, share, homes, homes_prov, places = await asyncio.gather(
+        # tourist trips between provinces, from mobile phone positions: the last 12 months
+        client.table_data(53267, None, last=12, max_series=5000),
+        # tourist homes: share of all homes and number, by municipality, latest period
+        client.table_data(39366, None, last=1, max_series=10000),
+        client.table_data(39363, {"Viviendas y plazas": ["Viviendas turísticas"]}, last=1, max_series=10000),
+        client.table_data(39365, {"Comunidades Autónomas y Provincias": ["Total Nacional"]}, last=None),
+        client.describe_table(39366, values_limit=10000),
     )
     return {
         "fetched": today_madrid(),
@@ -120,6 +221,8 @@ async def build_showcase(client: IneClient) -> dict[str, Any]:
         },
         "pyramid": _pyramid(ages),
         "provinces": _province_change(provinces),
+        "trips": _trips(trips),
+        "homes": _tourist_homes(share, homes, places["variables"][0]["values"], homes_prov),
     }
 
 

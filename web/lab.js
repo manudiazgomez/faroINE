@@ -354,7 +354,7 @@
     "Cádiz": [2, 7], "Ceuta": [3, 8], "Melilla": [5, 8],
     "Santa Cruz de Tenerife": [0, 8], "Palmas, Las": [1, 8],
   };
-  const provName = (n) => ({ "Araba/Álava": "Álava", "Santa Cruz de Tenerife": "S. C. de Tenerife" })[n] || short(n.split("/")[0]);
+  const provName = (n) => ({ "Araba/Álava": "Álava", "Santa Cruz de Tenerife": "S. C. Tenerife" })[n] || short(n.split("/")[0]);
   const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
   const NEUTRAL = [63, 63, 70], GAIN = [254, 193, 24], LOSS = [108, 180, 228]; // amber gain, blue loss: tell apart for colour-blind readers
   const tileRGB = (c, maxAbs) => mix(NEUTRAL, c >= 0 ? GAIN : LOSS, Math.sqrt(Math.min(1, Math.abs(c) / maxAbs)));
@@ -445,6 +445,220 @@
       };
     },
     build: (W, ctx) => provinceStory(W, ctx),
+  };
+
+  // ---------- trips: tourists moving between provinces, measured with mobile phones ----------
+  function tileGrid(W, extra) {
+    const cols = 10, gapT = W < 560 ? 3 : 5;
+    const size = Math.min(66, Math.floor((W - gapT * (cols - 1)) / cols));
+    const x0 = Math.max(0, Math.round((W - (cols * size + (cols - 1) * gapT)) / 2));
+    const pos = ([c, r]) => ({ x: x0 + c * (size + gapT), y: r * (size + gapT) + (r === 8 ? 8 : 0) });
+    return { cols, gapT, size, x0, pos, height: 9 * size + 8 * gapT + 8 + extra };
+  }
+  const millions = (v) => nf1.format(v / 1e6) + " millones";
+  const MONTHS_LONG = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  const monthLong = (p) => `${MONTHS_LONG[+p.slice(5) - 1]} de ${p.slice(0, 4)}`; // '2026M08' -> 'agosto de 2026'
+  const times = (r) => nf1.format(r) + " ×";
+
+  function tripsStory(W, ctx) {
+    const T = DATA.trips, M = T.months, n = M.length, P = T.provinces;
+    const { cols, gapT, size, x0, pos, height } = tileGrid(W, 34);
+    const peak = T.total.indexOf(Math.max(...T.total));
+    const avg = T.inbound.map((r) => r.reduce((a, b) => a + b, 0) / n);
+    const s = svg("svg", { width: W, height, viewBox: `0 0 ${W} ${height}`, role: "img", class: "trips",
+      "aria-label": `Turistas que viajan entre provincias cada mes, de ${period(M[0])} a ${period(M.at(-1))}` }, chartBox);
+    const cf = pos([0, 8]);
+    svg("rect", { x: cf.x - 3, y: cf.y - 3, width: 2 * size + gapT + 6, height: size + 6, rx: 8, class: "map__inset" }, s);
+    const mp = pos([6, 0]);
+    const monthTxt = svg("text", { x: mp.x, y: mp.y + size * 0.78, class: "trips__month" }, s);
+    const big = size >= 58;
+    const tiles = [];
+    P.forEach((name, i) => {
+      if (!TILES[name]) return;
+      const p = pos(TILES[name]);
+      const g = svg("g", { class: "tile is-lit" }, s);
+      const rect = svg("rect", { x: p.x, y: p.y, width: size, height: size, rx: Math.min(10, size * 0.16), class: "tile__box" }, g);
+      if (big) svg("text", { x: p.x + 7, y: p.y + 16, class: "tile__name" }, g).textContent = provName(name);
+      const val = svg("text", { x: p.x + (big ? 7 : size / 2), y: p.y + size - (big ? 9 : size / 2 - 4), "text-anchor": big ? "start" : "middle",
+        class: "tile__value" + (size < 40 ? " tile__value--xs" : "") }, g);
+      tiles.push({ i, g, rect, val, cx: p.x + size / 2, cy: p.y + size / 2 });
+    });
+    const at = {}; tiles.forEach((t) => { at[t.i] = t; });
+    // routes: a soft curve from origin to destination, with dots running along it
+    const layer = svg("g", { class: "flows" }, s);
+    const maxV = Math.max(...T.flows.flatMap((f) => f.v));
+    const flows = T.flows.filter((f) => at[f.o] && at[f.d]).map((f) => {
+      const a = at[f.o], b = at[f.d], dx = b.cx - a.cx, dy = b.cy - a.cy, len = Math.hypot(dx, dy) || 1;
+      const bend = Math.min(0.32, 18 / Math.sqrt(len)) * len; // short hops bend more, so they show
+      const c = { x: (a.cx + b.cx) / 2 - (dy / len) * bend, y: (a.cy + b.cy) / 2 + (dx / len) * bend };
+      const d = `M${a.cx.toFixed(1)},${a.cy.toFixed(1)} Q${c.x.toFixed(1)},${c.y.toFixed(1)} ${b.cx.toFixed(1)},${b.cy.toFixed(1)}`;
+      return { f, line: svg("path", { d, class: "flow" }, layer), dots: svg("path", { d, class: "flow__dots" }, layer) };
+    });
+    // legend
+    const lg = svg("g", { class: "map__legend" }, s), ly = height - 14, lw = Math.min(280, W * 0.62), lx = Math.min(W, x0 + cols * (size + gapT)) - lw;
+    const grad = svg("linearGradient", { id: "trips-grad" }, svg("defs", {}, s));
+    [[0, LOSS], [0.5, NEUTRAL], [1, GAIN]].forEach(([o, c]) => svg("stop", { offset: o, "stop-color": `rgb(${c.join(" ")})` }, grad));
+    svg("rect", { x: lx, y: ly - 8, width: lw, height: 6, rx: 3, fill: "url(#trips-grad)" }, lg);
+    svg("text", { x: lx, y: ly + 10, class: "axis" }, lg).textContent = lw < 200 ? "menos que en un mes medio" : "menos turistas que en un mes medio";
+    svg("text", { x: lx + lw, y: ly + 10, "text-anchor": "end", class: "axis" }, lg).textContent = "más";
+
+    const scrub = document.createElement("label");
+    scrub.className = "lab__scrub";
+    scrub.innerHTML = `<span>Mes</span><input type="range" min="0" max="${n - 1}" step="1" value="${peak}" aria-label="Mes"><output>${period(M[peak])}</output>`;
+    chartBox.appendChild(scrub);
+    const range = scrub.querySelector("input"), out = scrub.querySelector("output");
+
+    let cur = peak, topTile = tiles[0];
+    const lerp = (arr, f) => { const i = Math.floor(f), j = Math.min(i + 1, n - 1); return arr[i] + (arr[j] - arr[i]) * (f - i); };
+    const draw = (f) => {
+      cur = Math.round(f);
+      let best = -1;
+      tiles.forEach((t) => {
+        const v = lerp(T.inbound[t.i], f), ratio = avg[t.i] ? v / avg[t.i] : 1;
+        const rgb = tileRGB(Math.log2(Math.max(ratio, 0.05)), 1.1);
+        t.rect.setAttribute("fill", `rgb(${rgb.join(" ")})`);
+        t.g.classList.toggle("tile--dark", !isLight(rgb));
+        t.val.textContent = big ? times(ratio) : nf1.format(ratio);
+        if (v > best) { best = v; topTile = t; }
+      });
+      flows.forEach(({ f: fl, line, dots }) => {
+        const k = Math.sqrt(lerp(fl.v, f) / maxV), w = 0.8 + (size / 66) * 11 * k;
+        line.setAttribute("stroke-width", w.toFixed(2)); line.setAttribute("opacity", (0.25 + 0.55 * k).toFixed(2));
+        dots.setAttribute("stroke-width", (1.6 + w * 0.5).toFixed(2)); dots.setAttribute("opacity", (0.45 + 0.55 * k).toFixed(2));
+      });
+      monthTxt.textContent = period(M[cur]);
+      $("lab-title").textContent = millions(lerp(T.total, f));
+      $("lab-kicker").textContent = `Turismo · Medición del turismo con teléfonos móviles · ${period(M[cur])}`;
+    };
+    range.addEventListener("input", () => {
+      st.playing = false; st.hover = null;
+      draw(+range.value); out.textContent = period(M[+range.value]);
+      ctx.wake();
+    });
+    const focus = (i) => {
+      layer.classList.toggle("has-focus", i !== null);
+      flows.forEach((x) => { const on = x.f.d === i; x.line.classList.toggle("is-focus", on); x.dots.classList.toggle("is-focus", on); });
+    };
+    return {
+      duration: 6.5,
+      frame(t) {
+        draw((t < 1 ? t * t * (3 - 2 * t) : 1) * peak); // the months play up to the busiest one
+        scrub.classList.toggle("is-on", t >= 1);
+        if (t >= 1) { range.value = peak; out.textContent = period(M[peak]); }
+        return { x: topTile.cx, y: topTile.cy };
+      },
+      rest: () => ({ x: topTile.cx, y: topTile.cy }),
+      hover(x, y) {
+        const hit = tiles.find((t) => Math.abs(x - t.cx) <= size / 2 + gapT / 2 && Math.abs(y - t.cy) <= size / 2 + gapT / 2);
+        tiles.forEach((t) => t.g.classList.toggle("is-hot", t === hit));
+        focus(hit ? hit.i : null);
+        if (!hit) return null;
+        const v = T.inbound[hit.i][cur], ratio = avg[hit.i] ? v / avg[hit.i] : 1;
+        const from = (T.from[hit.i][cur] || []).map(([o]) => provName(P[o])).join(", ");
+        return { target: { x: hit.cx, y: hit.cy }, html: `<strong>${provName(P[hit.i])} · ${period(M[cur])}</strong>${nf0.format(v)} turistas de otras provincias<span class="muted-tip">${nf1.format(ratio)} veces los de un mes medio</span>${from ? `<span class="muted-tip">Llegan sobre todo de ${from}</span>` : ""}` };
+      },
+      leave() { tiles.forEach((t) => t.g.classList.remove("is-hot")); focus(null); },
+    };
+  }
+
+  // ---------- tourist homes: 100 houses, lit by the lighthouse ----------
+  const housePath = (x, y, h) => `M${x},${y + h * 0.45}L${x + h / 2},${y}L${x + h},${y + h * 0.45}V${y + h}H${x}Z`;
+
+  function homesStory(W, ctx) {
+    const H = DATA.homes, R = H.top.slice(0, 10), spain = { name: "España", province: "", pct: H.spain.pct, homes: H.spain.homes };
+    const narrow = W < 620;
+    const gw = narrow ? Math.min(W, 320) : Math.min(330, Math.round(W * 0.44));
+    const cell = gw / 10, hs = cell * 0.74, capH = 58;
+    const gx = narrow ? Math.round((W - gw) / 2) : 0, gy = capH;
+    const rowH = narrow ? 30 : 33;
+    const lx = narrow ? 0 : gw + 40, lw = W - lx, ly = narrow ? gy + gw + 22 : gy + 4;
+    const height = Math.max(gy + gw + 6, ly + R.length * rowH + 4);
+    const s = svg("svg", { width: W, height, viewBox: `0 0 ${W} ${height}`, role: "img",
+      "aria-label": `Porcentaje de viviendas turísticas en los municipios con más, ${period(H.period)}` }, chartBox);
+    const name = svg("text", { x: gx, y: 22, class: "homes__name" }, s);
+    const sub = svg("text", { x: gx, y: 44, class: "homes__sub" }, s);
+    const houses = [];
+    for (let k = 0; k < 100; k++) {
+      const x = gx + (k % 10) * cell + (cell - hs) / 2, y = gy + Math.floor(k / 10) * cell + (cell - hs) / 2;
+      svg("path", { d: housePath(x, y, hs), class: "house" }, s);
+      houses.push({ lit: svg("path", { d: housePath(x, y, hs), class: "house__lit", opacity: 0 }, s), cx: x + hs / 2, cy: y + hs / 2 });
+    }
+    const maxPct = R[0].pct;
+    const barX = lx + (narrow ? 150 : Math.min(190, lw * 0.5)), barW = Math.max(40, lw - (barX - lx) - 58);
+    const rows = R.map((r, j) => {
+      const y = ly + j * rowH, g = svg("g", { class: "hrow" }, s);
+      svg("text", { x: lx, y: y + 13, class: "hrow__name" }, g).textContent = `${j + 1}. ${r.name}`;
+      svg("text", { x: lx + 18, y: y + 26, class: "hrow__prov" }, g).textContent = r.province;
+      svg("rect", { x: barX, y: y + 6, width: Math.max(2, (r.pct / maxPct) * barW), height: 8, rx: 4, class: "hrow__bar" }, g);
+      svg("text", { x: barX + (r.pct / maxPct) * barW + 6, y: y + 14, class: "hrow__val" }, g).textContent = pct(r.pct);
+      return { g, r, y, end: { x: barX + (r.pct / maxPct) * barW, y: y + 10 } };
+    });
+    let shown = R[0], value = R[0].pct, active = 0;
+    const paint = (v, place, j) => {
+      value = v; shown = place; active = j;
+      houses.forEach((h, k) => h.lit.setAttribute("opacity", clamp(v - k, 0, 1).toFixed(2)));
+      name.textContent = place.province ? `${place.name} · ${place.province}` : place.name;
+      const whole = Math.round(v);
+      sub.textContent = `De cada 100 viviendas, ${whole} ${whole === 1 ? "es turística" : "son turísticas"}`;
+      rows.forEach((row, i) => row.g.classList.toggle("is-on", i === j));
+      $("lab-title").textContent = pct(v);
+    };
+    const litEdge = () => houses[clamp(Math.ceil(value) - 1, 0, 99)];
+    const STEP0 = 0.2, steps = R.length;
+    return {
+      duration: 7,
+      frame(t) {
+        if (t >= 1) { paint(R[0].pct, R[0], 0); return litEdge(); }
+        if (t < STEP0) { paint(ease(t / STEP0) * spain.pct, spain, -1); return litEdge(); }
+        // then the ranking from 10th to 1st, each step growing from the one before
+        const u = ((t - STEP0) / (1 - STEP0)) * steps, j = steps - 1 - Math.min(steps - 1, Math.floor(u));
+        const prev = j === steps - 1 ? spain.pct : R[j + 1].pct, k = ease(clamp((u - Math.floor(u)) / 0.6, 0, 1));
+        paint(prev + (R[j].pct - prev) * k, R[j], j);
+        return litEdge();
+      },
+      rest: () => litEdge(),
+      hover(x, y) {
+        const j = rows.findIndex((row) => x >= lx && y >= row.y && y < row.y + rowH);
+        if (j < 0) return null;
+        const r = R[j];
+        paint(r.pct, r, j); ctx.wake();
+        return { target: rows[j].end, html: `<strong>${r.name} · ${r.province}</strong>${pct(r.pct)} de las viviendas son turísticas<span class="muted-tip">${nf0.format(r.homes)} viviendas turísticas · cerca de 1 de cada ${Math.round(100 / r.pct)}</span>` };
+      },
+      leave() { paint(R[0].pct, R[0], 0); },
+    };
+  }
+
+  STORIES.trips = {
+    ask: "¿Cómo se mueven los turistas entre provincias a lo largo del año?",
+    needs: "trips",
+    head() {
+      const T = DATA.trips, M = T.months, n = M.length;
+      const peak = T.total.indexOf(Math.max(...T.total)), low = T.total.indexOf(Math.min(...T.total));
+      const ratio = T.inbound.map((r, i) => ({ i, r: r[peak] / (r.reduce((a, b) => a + b, 0) / n) }));
+      ratio.sort((a, b) => b.r - a.r);
+      const hi = ratio[0], lo = ratio.at(-1);
+      return {
+        kicker: `Turismo · Medición del turismo con teléfonos móviles · ${period(M[peak])}`,
+        figure: millions(T.total[peak]),
+        text: `de viajes de turistas entre provincias en ${monthLong(M[peak])}, frente a ${millions(T.total[low])} en ${monthLong(M[low])}. ${provName(T.provinces[hi.i])} recibe ${nf1.format(hi.r)} veces los turistas de un mes medio; ${provName(T.provinces[lo.i])}, solo ${nf1.format(lo.r)}.`,
+        source: T,
+      };
+    },
+    build: (W, ctx) => tripsStory(W, ctx),
+  };
+  STORIES.homes = {
+    ask: "¿Dónde hay más viviendas turísticas en España?",
+    needs: "homes",
+    head() {
+      const H = DATA.homes, r = H.top[0];
+      return {
+        kicker: `Vivienda · Viviendas turísticas en España · ${period(H.period)}`,
+        figure: pct(r.pct),
+        text: `de las viviendas de ${r.name} (${r.province}) son turísticas: cerca de 1 de cada ${Math.round(100 / r.pct)}. En el conjunto de España, el ${pct(H.spain.pct)} (${nf0.format(H.spain.homes)} viviendas). Ranking de municipios con al menos ${nf0.format(H.min_homes)} viviendas turísticas.`,
+        source: H,
+      };
+    },
+    build: (W, ctx) => homesStory(W, ctx),
   };
 
   // ---------- beam renderer ----------
@@ -641,7 +855,8 @@ void main(){
     st.hover = h.target;
     tip.innerHTML = h.html; tip.hidden = false;
     const p = toLab(h.target), l = lab.getBoundingClientRect();
-    tip.style.left = clamp(p.x, 80, l.width - 80) + "px"; tip.style.top = p.y + "px";
+    const half = Math.min(tip.offsetWidth / 2 + 8, l.width / 2); // keep the whole tooltip inside the panel
+    tip.style.left = clamp(p.x, half, l.width - half) + "px"; tip.style.top = p.y + "px";
     wake();
   };
   chartBox.addEventListener("pointermove", onPointer);
@@ -672,9 +887,18 @@ void main(){
   // The page carries a copy of the figures. If it is older than today (Madrid time), ask the
   // server, which refreshes them from INE once a day. On any failure the copy stays.
   let pending = null;
+  // a story whose data is missing (an older copy of the figures) keeps its tab hidden
+  function syncTabs() {
+    lab.querySelectorAll('[role="tab"]').forEach((b) => {
+      const def = STORIES[b.dataset.story];
+      b.hidden = !def || (def.needs && !DATA[def.needs]);
+    });
+    if (STORIES[st.key].needs && !DATA[STORIES[st.key].needs]) st.key = "housing";
+  }
   function applyPending() {
     if (!pending || st.playing) return;
     DATA = pending; pending = null;
+    syncTabs();
     render(st.key, false);
     wake();
   }
@@ -691,7 +915,9 @@ void main(){
     finally { clearTimeout(timer); }
   }
 
+  if (forceMotion) lab.classList.add("lab--motion");
   resize();
+  syncTabs();
   render("housing", false);
   refresh();
 })();

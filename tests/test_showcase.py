@@ -119,3 +119,49 @@ async def test_ads_txt_and_privacy_page(http):
         for path in ("/privacidad", "/privacy"):
             page = await c.get(path)
             assert page.status_code == 200 and "Privacidad" in page.text
+
+
+def test_trips_keeps_provinces_and_regions_named_like_them():
+    from faroine.showcase import _trips
+
+    def serie(o, d, *vals):
+        return {"name": f"Turistas. {o}. {d}. Dato base",
+                "data": [{"period": f"2026M0{i + 1}", "value": v} for i, v in enumerate(vals)]}
+
+    res = {"table_id": 53267, "url": "u", "series": [
+        serie("Madrid", "Cádiz", 10, 30),
+        serie("Sevilla", "Cádiz", 20, 40),
+        serie("Madrid", "Cantabria", 5, 5),     # a region that is also a province: kept
+        serie("Madrid", "Andalucía", 99, 99),   # a region: left out
+        serie("Total Nacional", "Cádiz", 99, 99),
+        serie("Cádiz", "Cádiz", 99, 99),        # within one province: not a trip between provinces
+    ]}
+    t = _trips(res)
+    assert t["months"] == ["2026M01", "2026M02"]
+    assert t["provinces"] == ["Cantabria", "Cádiz", "Madrid", "Sevilla"]
+    assert t["total"] == [35, 75]
+    cadiz = t["provinces"].index("Cádiz")
+    assert t["inbound"][cadiz] == [30, 70]
+    assert t["from"][cadiz][1] == [[t["provinces"].index("Sevilla"), 40], [t["provinces"].index("Madrid"), 30]]
+    assert t["flows"][0] == {"o": t["provinces"].index("Sevilla"), "d": cadiz, "v": [20, 40]}
+
+
+def test_tourist_homes_ranks_towns_with_their_province():
+    from faroine.showcase import _tourist_homes
+
+    def res(pairs):
+        return {"table_id": 39366, "url": "u", "series": [
+            {"name": f"{n}. Dato base", "data": [{"period": "2026M05", "value": v}]} for n, v in pairs]}
+
+    places = [{"name": "Total Nacional", "code": "00"}, {"name": "Canarias", "code": "05"},
+              {"name": "Palmas, Las", "code": "35"}, {"name": "Oliva, La", "code": "35014"},
+              {"name": "Illes Balears", "code": "04"}, {"name": "Balears, Illes", "code": "07"},
+              {"name": "Pollença", "code": "07042"}, {"name": "Tiny", "code": "07099"}]
+    share = res([("Total Nacional", 1.28), ("Oliva, La", 23.55), ("Pollença", 17.02), ("Tiny", 40.0)])
+    homes = res([("Total Nacional", 341001), ("Oliva, La", 3979), ("Pollença", 2344), ("Tiny", 30)])
+    nat = {"series": [{"data": [{"period": "2025M11", "date": "2025-11-01", "value": 1.24},
+                                {"period": "2026M05", "date": "2026-05-01", "value": 1.28}]}]}
+    h = _tourist_homes(share, homes, places, nat)
+    assert h["spain"] == {"pct": 1.28, "homes": 341001}
+    assert [(r["name"], r["province"]) for r in h["top"]] == [("La Oliva", "Las Palmas"), ("Pollença", "Illes Balears")]
+    assert h["period"] == "2026M05"
