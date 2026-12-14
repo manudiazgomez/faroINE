@@ -33,6 +33,9 @@ Usual path, often three calls:
    {"Comunidades y Ciudades Autónomas": ["Madrid", "Cataluña"], "Sexo": ["Hombres"]}.
    If a name does not match, the error lists the valid ones; describe_table shows them all.
 If you already know a series code (e.g. IPC251852), call get_series directly.
+INE lists some operations before it publishes their tables: find_operations marks them with
+has_tables: false. Prefer operations with tables; list_tables explains the empty ones and
+suggests related operations that have data.
 
 Labels are in Spanish, as INE publishes them. Cite INE as the source and give the table
 or series URL included in every result.
@@ -84,7 +87,9 @@ async def find_operations(
     query: Annotated[str, Field(description="Words to search, in Spanish or an INE code: 'paro', 'precios vivienda', 'EPA'.")],
     limit: Annotated[int, Field(ge=1, le=50)] = 10,
 ) -> dict[str, Any]:
-    """Search INE's catalogue of statistical operations (surveys, indices, censuses) by name, code or description."""
+    """Search INE's catalogue of statistical operations (surveys, indices, censuses) by name, code or description.
+
+    Each result says has_tables: operations with has_tables false are listed by INE but have no tables yet."""
     found = await client().find_operations(query, limit)
     return {"query": query, "operations": found}
 
@@ -96,7 +101,9 @@ async def list_tables(
     query: Annotated[str | None, Field(description="Optional words that must appear in the table name.")] = None,
     limit: Annotated[int, Field(ge=1, le=200)] = 30,
 ) -> dict[str, Any]:
-    """List the data tables of an INE operation, optionally filtered by words in their names."""
+    """List the data tables of an INE operation, optionally filtered by words in their names.
+
+    For an operation without tables yet, explains why and suggests related operations that have them."""
     return await client().tables(operation, query, limit)
 
 
@@ -247,6 +254,17 @@ async def showcase(request: Request) -> Response:
     })
 
 
+async def _keep_tables_warm() -> None:
+    """Keep every operation's table list cached (they expire after 6 h), refreshing a little earlier."""
+    while True:
+        try:
+            empty = await client().warm_tables()
+            print(f"FaroINE: table lists cached; {empty} operations have no tables yet.", flush=True)
+        except Exception as exc:  # INE down: try again later
+            print(f"FaroINE: could not cache table lists ({exc}); retrying later.", flush=True)
+        await asyncio.sleep(5.5 * 3600)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="faroine", description="FaroINE: ilumina los datos del INE.")
     parser.add_argument("--transport", choices=["stdio", "streamable-http"],
@@ -260,6 +278,7 @@ def main() -> None:
     else:
         async def serve() -> None:
             _showcase.refresh_in_background()  # warm the page's figures while the server starts
+            asyncio.get_running_loop().create_task(_keep_tables_warm())
             await mcp.run_streamable_http_async(host=args.host, port=args.port, stateless_http=True)
 
         asyncio.run(serve())

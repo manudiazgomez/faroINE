@@ -15,6 +15,13 @@ OPERATIONS = [
      "Descripcion": "Datos trimestrales sobre el mercado laboral: ocupados, parados."},
     {"Id": 25, "Cod_IOE": "30138", "Codigo": "IPC", "Nombre": "Índice de Precios de Consumo (IPC)",
      "Descripcion": "Evolución de los precios de consumo."},
+    # listed by INE, but no tables in the API yet
+    {"Id": 233, "Cod_IOE": "54009", "Codigo": "ENSE", "Nombre": "Encuesta Nacional de Salud (ENSE)",
+     "Descripcion": "Estado de salud de la población."},
+    {"Id": 49, "Cod_IOE": "", "Codigo": "APEL", "Nombre": "Distribución de Apellidos", "Descripcion": ""},
+    # same subject, with tables
+    {"Id": 300, "Cod_IOE": "30417", "Codigo": "ECM", "Nombre": "Defunciones según la Causa de Muerte",
+     "Descripcion": "Mortalidad y salud de la población."},
 ]
 GROUPS = [{"Id": 1, "Nombre": "Sexo"}, {"Id": 2, "Nombre": "Comunidades y Ciudades Autónomas"}]
 VALUES = {
@@ -45,6 +52,10 @@ def ine():
             {"Id": 14506, "Nombre": "Tasas de paro por sexo y comunidad autónoma", "Anyo_Periodo_ini": "2002"},
             {"Id": 4247, "Nombre": "Ocupados por sexo", "Anyo_Periodo_ini": "2002"},
         ])
+        mock.get("/TABLAS_OPERACION/25").respond(json=[{"Id": 50902, "Nombre": "Índices nacionales"}])
+        mock.get("/TABLAS_OPERACION/233").respond(json=[])
+        mock.get("/TABLAS_OPERACION/49").respond(json=[])
+        mock.get("/TABLAS_OPERACION/300").respond(json=[{"Id": 7947, "Nombre": "Defunciones por causas"}])
         mock.get("/GRUPOS_TABLA/14506").respond(json=GROUPS)
         mock.get("/GRUPOS_TABLA/1").respond(text=" <html>404</html>")
         for gid, vals in VALUES.items():
@@ -82,6 +93,21 @@ async def test_find_operations_ranks_code_first(client):
     assert [o["code"] for o in await client.find_operations("parados")] == ["EPA"]
     with pytest.raises(IneError):
         await client.find_operations("a")
+
+
+async def test_search_marks_operations_without_tables(client):
+    found = {o["code"]: o["has_tables"] for o in await client.find_operations("salud")}
+    assert found == {"ENSE": False, "ECM": True}
+
+
+async def test_empty_operation_is_explained_with_related_ones(client):
+    res = await client.tables("ENSE")
+    assert res["total"] == 0 and res["tables"] == []
+    assert "does not publish its tables" in res["note"]
+    assert res["search_url"].endswith("searchString=Encuesta+Nacional+de+Salud+%28ENSE%29")
+    assert [o["code"] for o in res["related_operations"]] == ["ECM"]
+    # nothing related with tables: an empty list, not an error
+    assert (await client.tables("APEL"))["related_operations"] == []
 
 
 async def test_list_tables_by_code_and_filter(client):
@@ -168,3 +194,28 @@ def test_period_labels():
     assert _period_label({"Anyo": 2026, "T3_Periodo": "T3"}, "2026-07-01T00:00") == "2026T3"
     assert _period_label({"Anyo": 2025, "T3_Periodo": ""}, "2025-01-01T00:00") == "2025"
     assert _period_label({"Anyo": 2002, "T3_Periodo": "1 de enero de"}, "2002-01-01T00:00") == "2002-01-01"
+
+
+async def test_slow_table_list_does_not_hold_up_search(client, monkeypatch):
+    import asyncio
+    from faroine import ine
+
+    monkeypatch.setattr(ine, "MARK_TABLES_WAIT", 0.05)
+    real = client._table_count
+    slow_once = {293}  # EPA's list takes ~20 s at INE the first time; then it is cached
+
+    async def slow(op_id):
+        if op_id in slow_once:
+            slow_once.discard(op_id)
+            await asyncio.sleep(0.3)
+        return await real(op_id)
+
+    monkeypatch.setattr(client, "_table_count", slow)
+    first = await client.find_operations("parados")
+    assert first[0]["code"] == "EPA" and "has_tables" not in first[0]  # not known yet: left out, not guessed
+    await asyncio.sleep(0.4)  # the list kept loading in the background
+    assert (await client.find_operations("parados"))[0]["has_tables"] is True
+
+
+async def test_warm_tables_counts_empty_operations(client):
+    assert await client.warm_tables() == 2  # ENSE and APEL

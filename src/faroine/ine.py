@@ -10,6 +10,7 @@ import itertools
 import re
 import time
 import unicodedata
+from urllib.parse import quote_plus
 from dataclasses import dataclass
 from typing import Any
 
@@ -18,6 +19,15 @@ import httpx
 BASE_URL = "https://servicios.ine.es/wstempus/js/ES"
 TABLE_URL = "https://www.ine.es/jaxiT3/Tabla.htm?t={table_id}"
 SERIES_URL = "https://www.ine.es/consul/serie.do?s={code}"
+# A search waits this long for operations' table lists (EPA's takes ~20 s at INE); slower ones are
+# reported without has_tables and keep loading in the background for the next call
+MARK_TABLES_WAIT = 4.0
+# INE has no stable page per operation; its site search by name finds the operation's INEbase page
+SEARCH_URL = "https://www.ine.es/buscar/searchResults.do?searchString={query}"
+# words too common in operation names to say what an operation is about
+_GENERIC = {"encuesta", "estadistica", "estadisticas", "indice", "indices", "cuenta", "cuentas", "sobre",
+            "base", "espana", "nacional", "anual", "trimestral", "trimestrales", "anuales", "sector",
+            "sectores", "resultados", "provisionales", "principales", "agregados", "publicacion"}
 
 METADATA_TTL = 6 * 3600  # catalogue, tables, groups and values change rarely
 MAX_COMBINATIONS = 24  # requests made to cover several values of one variable
@@ -115,11 +125,63 @@ class IneClient:
             if score:
                 scored.append((score, op))
         scored.sort(key=lambda s: -s[0])
-        return [_operation_summary(op) for _, op in scored[:limit]]
+        found = [_operation_summary(op) for _, op in scored[:limit]]
+        await self._mark_tables(found)
+        return found
+
+    async def _table_count(self, operation_id: int) -> int | None:
+        try:
+            return len(await self._cached_get(f"TABLAS_OPERACION/{operation_id}") or [])
+        except IneError:
+            return None
+
+    async def _mark_tables(self, ops: list[dict[str, Any]]) -> None:
+        """Add has_tables: INE lists some operations before it publishes their tables in the API."""
+        tasks = {asyncio.ensure_future(self._table_count(o["operation_id"])): o for o in ops}
+        if not tasks:
+            return
+        done, _ = await asyncio.wait(tasks, timeout=MARK_TABLES_WAIT)  # the rest keep filling the cache
+        for task in done:
+            n = task.result()
+            if n is not None:
+                tasks[task]["has_tables"] = n > 0
+
+    async def warm_tables(self, concurrency: int = 4) -> int:
+        """Fetch every operation's table list into the cache, so searches never wait for INE.
+
+        Returns how many operations have no tables yet."""
+        sem = asyncio.Semaphore(concurrency)
+
+        async def one(op_id: int) -> int | None:
+            async with sem:
+                return await self._table_count(op_id)
+
+        counts = await asyncio.gather(*(one(op["Id"]) for op in await self.operations()))
+        return sum(1 for n in counts if n == 0)
+
+    async def _related_with_tables(self, op: dict[str, Any], limit: int = 5) -> list[dict[str, Any]]:
+        """Operations on the same subject that do publish tables, for an operation that has none."""
+        words = [w for w in normalize(re.sub(r"\(.*?\)", " ", op.get("Nombre") or "")).split()
+                 if len(w) > 3 and w not in _GENERIC]
+        if not words:
+            return []
+        found = await self.find_operations(" ".join(words), limit=limit + 5)
+        return [o for o in found if o.get("has_tables") and o["operation_id"] != op["Id"]][:limit]
 
     async def tables(self, operation: str, query: str | None = None, limit: int = 30) -> dict[str, Any]:
         op = await self._resolve_operation(operation)
         rows = await self._cached_get(f"TABLAS_OPERACION/{op['Id']}") or []
+        if not rows:
+            return {
+                "operation": _operation_summary(op),
+                "total": 0,
+                "tables": [],
+                "note": ("INE lists this operation in its catalogue but does not publish its tables through "
+                         "the API yet. They will appear here once INE publishes them. Meanwhile, look for the "
+                         "figures on INE's website (search_url), or use a related operation that has tables."),
+                "search_url": SEARCH_URL.format(query=quote_plus(op.get("Nombre") or op.get("Codigo") or "")),
+                "related_operations": await self._related_with_tables(op),
+            }
         if query:
             words = normalize(query).split()
             rows = [t for t in rows if all(w in normalize(t.get("Nombre") or "") for w in words)]
