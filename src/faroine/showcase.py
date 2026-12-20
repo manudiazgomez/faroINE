@@ -180,6 +180,41 @@ def _tourist_homes(share: dict, homes: dict, places: list[dict], provinces: dict
     }
 
 
+WATER_TABLE = "S285-1"  # built by FaroINE from INE's water supply series (INE publishes no table)
+WATER_USE, WATER_PRICE = "Consumo de agua de los hogares", "Coste unitario del agua"
+
+
+def _water(res: dict) -> dict:
+    """Household water use (litres per person and day) and its price (€/m³), by region."""
+    rows: dict[str, dict[str, Any]] = {}
+    period = None
+    for s in res["series"]:
+        if not s["data"]:
+            continue
+        place, indicator = [x.strip() for x in s["name"].split(". ")[:2]]
+        key = "litres" if indicator == WATER_USE else "price" if indicator == WATER_PRICE else None
+        if key:
+            rows.setdefault(place, {"name": place})[key] = s["data"][-1]["value"]
+            period = max(period or "", s["data"][-1]["period"])
+            if place == "Total Nacional" and key == "litres":
+                url = s["url"]
+    spain = rows.pop("Total Nacional", None)
+    regions = sorted((r for r in rows.values() if "litres" in r and "price" in r), key=lambda r: -r["litres"])
+    if not spain or len(regions) < 10:
+        raise ValueError(f"water table {res.get('table_id')} came back incomplete")
+    return {"table": res["table_id"], "url": url, "period": (period or "")[:4],
+            "spain": spain, "regions": regions}
+
+
+async def _water_or_none(client: IneClient) -> dict | None:
+    """The water story is optional: if its series fail, the rest of the showcase still updates."""
+    try:
+        return _water(await client.table_data(WATER_TABLE, {"Indicador": [WATER_USE, WATER_PRICE]}, last=1))
+    except Exception as exc:  # noqa: BLE001 - any failure just hides the story
+        log.warning("Water story skipped: %s", exc)
+        return None
+
+
 async def build_showcase(client: IneClient) -> dict[str, Any]:
     """Fetch every figure the showcase draws. Raises IneError if INE fails."""
     housing, cpi, jobless, ages, provinces = await asyncio.gather(
@@ -194,7 +229,7 @@ async def build_showcase(client: IneClient) -> dict[str, Any]:
         client.table_data(56945, {"Edad simple": ["Todas las edades"], "Sexo": ["Total"]},
                           last=None, date_from="2002", max_series=100),
     )
-    trips, share, homes, homes_prov, places = await asyncio.gather(
+    trips, share, homes, homes_prov, places, water = await asyncio.gather(
         # tourist trips between provinces, from mobile phone positions: the last 12 months
         client.table_data(53267, None, last=12, max_series=5000),
         # tourist homes: share of all homes and number, by municipality, latest period
@@ -202,6 +237,8 @@ async def build_showcase(client: IneClient) -> dict[str, Any]:
         client.table_data(39363, {"Viviendas y plazas": ["Viviendas turísticas"]}, last=1, max_series=10000),
         client.table_data(39365, {"Comunidades Autónomas y Provincias": ["Total Nacional"]}, last=None),
         client.describe_table(39366, values_limit=10000),
+        # water at home, by region: from FaroINE's tables built from INE series
+        _water_or_none(client),
     )
     return {
         "fetched": today_madrid(),
@@ -223,6 +260,7 @@ async def build_showcase(client: IneClient) -> dict[str, Any]:
         "provinces": _province_change(provinces),
         "trips": _trips(trips),
         "homes": _tourist_homes(share, homes, places["variables"][0]["values"], homes_prov),
+        **({"water": water} if water else {}),
     }
 
 

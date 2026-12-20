@@ -165,3 +165,25 @@ def test_tourist_homes_ranks_towns_with_their_province():
     assert h["spain"] == {"pct": 1.28, "homes": 341001}
     assert [(r["name"], r["province"]) for r in h["top"]] == [("La Oliva", "Las Palmas"), ("Pollença", "Illes Balears")]
     assert h["period"] == "2026M05"
+
+
+def test_water_by_region_from_series_table():
+    import pytest
+    from faroine.showcase import _water
+
+    def s(place, indicator, value, unit):
+        return {"name": f"{place}. {indicator}. Dato base", "unit": unit, "url": f"https://www.ine.es/consul/serie.do?s={place[:3]}",
+                "data": [{"period": "2024-01-01", "date": "2024-01-01", "value": value}]}
+
+    places = [("Total Nacional", 128, 2.02), ("Cantabria", 186, 1.53), ("País Vasco", 79, 2.32), ("Balears, Illes", 136, 2.8)]
+    places += [(f"Región {i}", 100 + i, 1.5) for i in range(8)]
+    res = {"table_id": "S285-1", "series": [x for p, l, c in places for x in (
+        s(p, "Consumo de agua de los hogares", l, "Litros habitante y día"), s(p, "Coste unitario del agua", c, "Euros por metro cúbico"))]}
+    w = _water(res)
+    assert w["table"] == "S285-1" and w["period"] == "2024"
+    assert w["spain"] == {"name": "Total Nacional", "litres": 128, "price": 2.02}
+    assert w["url"] == "https://www.ine.es/consul/serie.do?s=Tot"
+    assert [r["name"] for r in w["regions"][:2]] == ["Cantabria", "Balears, Illes"]  # most litres first
+    assert w["regions"][-1] == {"name": "País Vasco", "litres": 79, "price": 2.32}
+    with pytest.raises(ValueError):
+        _water({"table_id": "S285-1", "series": res["series"][:6]})

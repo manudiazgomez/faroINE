@@ -669,6 +669,133 @@
     build: (W, ctx) => homesStory(W, ctx),
   };
 
+  // ---------- water: one glass per region, filled to its litres per person and day ----------
+  const REGION_TILES = {
+    "Galicia": [0, 0], "Asturias, Principado de": [1, 0], "Cantabria": [2, 0], "País Vasco": [3, 0], "Navarra, Comunidad Foral de": [4, 0],
+    "Castilla y León": [2, 1], "Rioja, La": [3, 1], "Aragón": [4, 1], "Cataluña": [5, 1],
+    "Extremadura": [1, 2], "Madrid, Comunidad de": [2, 2], "Castilla - La Mancha": [3, 2], "Comunitat Valenciana": [4, 2], "Balears, Illes": [5, 2],
+    "Canarias": [0, 3], "Andalucía": [2, 3], "Murcia, Región de": [3, 3],
+  };
+  const REGION_ABBR = { "Galicia": "GAL", "Asturias, Principado de": "AST", "Cantabria": "CAN", "País Vasco": "PV", "Navarra, Comunidad Foral de": "NAV",
+    "Castilla y León": "CyL", "Rioja, La": "RIO", "Aragón": "ARA", "Cataluña": "CAT", "Extremadura": "EXT", "Madrid, Comunidad de": "MAD",
+    "Castilla - La Mancha": "CLM", "Comunitat Valenciana": "CV", "Balears, Illes": "BAL", "Canarias": "CNR", "Andalucía": "AND", "Murcia, Región de": "MUR" };
+  const regionName = (n) => tiny(short(n));
+  const euro = new Intl.NumberFormat("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const CHEAP = [190, 232, 255], DEAR = [14, 98, 176]; // clear water when cheap, deep blue when expensive
+  const glassPath = (x, y, w, h) => {
+    const d = w * 0.12, r = Math.min(6, w * 0.12);
+    return `M${x},${y}L${x + w},${y}L${x + w - d},${y + h - r}Q${x + w - d},${y + h} ${x + w - d - r},${y + h}` +
+      `L${x + d + r},${y + h}Q${x + d},${y + h} ${x + d},${y + h - r}Z`;
+  };
+  const wavePath = (x0, x1, wl, amp, depth) => { // a sine-like surface at y = 0, filled down to depth
+    let d = `M${x0},${depth}L${x0},0`;
+    for (let x = x0; x < x1; x += wl) d += `Q${x + wl / 4},${-amp} ${x + wl / 2},0T${x + wl},0`;
+    return d + `L${x1},${depth}Z`;
+  };
+
+  function waterStory(W, ctx) {
+    const D = DATA.water, regions = D.regions.filter((r) => REGION_TILES[r.name]);
+    const cols = 6, gap = W < 560 ? 6 : 12;
+    const cell = Math.min(118, Math.floor((W - gap * (cols - 1)) / cols));
+    const roomy = cell >= 84, cellH = Math.round(cell * (roomy ? 1.22 : 1.3));
+    const x0 = Math.max(0, Math.round((W - (cols * cell + (cols - 1) * gap)) / 2));
+    const stacked = W < 600; // phones: the average mark gets its own line above the price legend
+    const height = 4 * cellH + 3 * gap + 8 + 46 + (stacked ? 22 : 0);
+    const s = svg("svg", { width: W, height, viewBox: `0 0 ${W} ${height}`, role: "img",
+      "aria-label": `Litros de agua por persona y día en los hogares de cada comunidad autónoma, y su precio, ${D.period}` }, chartBox);
+    const defs = svg("defs", {}, s);
+    const pos = ([c, r]) => ({ x: x0 + c * (cell + gap), y: r * (cellH + gap) + (r === 3 && c === 0 ? 8 : 0) });
+    const cf = pos([0, 3]);
+    svg("rect", { x: cf.x - 4, y: cf.y - 6, width: cell + 8, height: cellH + 2, rx: 10, class: "map__inset" }, s);
+
+    const SCALE = Math.max(200, ...regions.map((r) => r.litres)); // litres that fill a glass to the brim
+    const prices = regions.map((r) => r.price), pMin = Math.min(...prices), pMax = Math.max(...prices);
+    const byPrice = [...regions].sort((a, b) => a.price - b.price);
+    const gw = Math.round(cell * 0.58), gh = Math.round(cell * 0.78), wl = Math.max(10, Math.round(gw / 2.2));
+    const glasses = regions.map((r, i) => {
+      const p = pos(REGION_TILES[r.name]);
+      const gx = p.x + (cell - gw) / 2, gy = p.y + 4;
+      const g = svg("g", { class: "glass" }, s);
+      const clip = svg("clipPath", { id: `glass-${i}` }, defs);
+      svg("path", { d: glassPath(gx, gy, gw, gh) }, clip);
+      svg("path", { d: glassPath(gx, gy, gw, gh), class: "glass__back" }, g);
+      const rgb = mix(CHEAP, DEAR, pMax > pMin ? (r.price - pMin) / (pMax - pMin) : 0.5);
+      const inside = svg("g", { "clip-path": `url(#glass-${i})` }, g);
+      const level = svg("g", { transform: `translate(0 ${gy + gh + 6})` }, inside);
+      const span = [gx - 3 * wl, gx + gw + 2 * wl];
+      svg("path", { d: wavePath(...span, wl, 2.2, gh + 12), class: "water__wave water__wave--back", style: `--wl:${wl}px`, fill: `rgb(${mix(rgb, [255, 255, 255], 0.35).join(" ")})` }, level);
+      svg("path", { d: wavePath(...span, wl, 2.6, gh + 12), class: "water__wave", style: `--wl:${wl}px`, fill: `rgb(${rgb.join(" ")})` }, level);
+      // Spain's average, as a mark on every glass
+      const avgY = gy + gh * (1 - D.spain.litres / SCALE);
+      svg("line", { x1: gx + 3, x2: gx + gw - 3, y1: avgY, y2: avgY, class: "glass__avg" }, g);
+      svg("path", { d: glassPath(gx, gy, gw, gh), class: "glass__rim" }, g);
+      const ty = gy + gh + (roomy ? 17 : 13);
+      svg("text", { x: p.x + cell / 2, y: ty, "text-anchor": "middle", class: "glass__name" }, g).textContent = roomy ? regionName(r.name) : REGION_ABBR[r.name];
+      const val = svg("text", { x: p.x + cell / 2, y: ty + (roomy ? 16 : 13), "text-anchor": "middle", class: "glass__value" }, g);
+      val.textContent = `${nf0.format(r.litres)} l`;
+      return { r, g, level, gx, gy, cx: p.x + cell / 2, cy: gy + gh / 2, top: (f) => gy + gh * (1 - f * r.litres / SCALE),
+        hit: (x, y) => x >= p.x - gap / 2 && x <= p.x + cell + gap / 2 && y >= p.y - gap / 2 && y <= p.y + cellH + gap / 2 };
+    });
+    const fill = (G, f) => G.level.setAttribute("transform", `translate(0 ${G.top(f).toFixed(1)})`);
+
+    // legend: price colour, and the national mark
+    const lg = svg("g", { class: "map__legend" }, s), ly = height - 16, lw = Math.min(230, W * 0.5);
+    const lx = Math.min(W, x0 + cols * cell + (cols - 1) * gap) - lw;
+    const grad = svg("linearGradient", { id: "water-grad" }, defs);
+    [[0, CHEAP], [1, DEAR]].forEach(([o, c]) => svg("stop", { offset: o, "stop-color": `rgb(${c.join(" ")})` }, grad));
+    svg("rect", { x: lx, y: ly - 8, width: lw, height: 6, rx: 3, fill: "url(#water-grad)" }, lg);
+    svg("text", { x: lx, y: ly + 10, class: "axis" }, lg).textContent = `${euro.format(pMin)} €/m³`;
+    svg("text", { x: lx + lw, y: ly + 10, "text-anchor": "end", class: "axis" }, lg).textContent = `${euro.format(pMax)} €/m³`;
+    svg("text", { x: lx + lw / 2, y: ly - 13, "text-anchor": "middle", class: "axis" }, lg).textContent = "precio del agua";
+    const ay = stacked ? ly - 34 : ly - 5;
+    svg("line", { x1: x0, x2: x0 + 18, y1: ay, y2: ay, class: "glass__avg" }, lg);
+    svg("text", { x: x0 + 24, y: ay + 4, class: "axis" }, lg).textContent = `media de España: ${nf0.format(D.spain.litres)} l`;
+
+    // the beam turns and each glass fills as the light reaches it
+    const o = ctx.origin();
+    glasses.forEach((G) => { G.a = Math.atan2(-(G.cy - o.y), G.cx - o.x); });
+    const aMax = Math.max(...glasses.map((G) => G.a)) + 0.1, aMin = Math.min(...glasses.map((G) => G.a)) - 0.1;
+    const SWEEP = 0.72;
+    glasses.forEach((G) => { G.t0 = ((aMax - G.a) / (aMax - aMin)) * SWEEP; });
+    const top = glasses.reduce((a, b) => (b.r.litres > a.r.litres ? b : a));
+    const restAt = { x: top.cx, y: top.top(1) };
+    return {
+      duration: 5,
+      frame(t) {
+        glasses.forEach((G) => fill(G, t >= 1 ? 1 : ease(clamp((t - G.t0) / 0.28, 0, 1))));
+        if (t >= SWEEP) return restAt;
+        return { angle: aMax - (aMax - aMin) * (t / SWEEP), reach: Math.hypot(W, height) * 0.6 };
+      },
+      rest: () => restAt,
+      hover(x, y) {
+        const hit = glasses.find((G) => G.hit(x, y));
+        glasses.forEach((G) => G.g.classList.toggle("is-hot", G === hit));
+        if (!hit) return null;
+        const r = hit.r, rank = byPrice.indexOf(r) + 1;
+        const cheap = rank <= byPrice.length / 2 ? `la ${rank}.ª más barata` : `la ${byPrice.length + 1 - rank}.ª más cara`;
+        return { target: { x: hit.cx, y: hit.top(1) },
+          html: `<strong>${regionName(r.name)} · ${D.period}</strong>${nf0.format(r.litres)} litros por persona y día<span class="muted-tip">Agua a ${euro.format(r.price)} €/m³: ${cheap} de ${byPrice.length}</span>` };
+      },
+      leave() { glasses.forEach((G) => G.g.classList.remove("is-hot")); },
+    };
+  }
+
+  STORIES.water = {
+    ask: "¿Cuánta agua gastamos en casa y cuánto nos cuesta, comunidad a comunidad?",
+    needs: "water",
+    head() {
+      const D = DATA.water, R = D.regions, most = R[0], least = R.at(-1);
+      const byPrice = [...R].sort((a, b) => a.price - b.price), cheap = byPrice[0], dear = byPrice.at(-1);
+      return {
+        kicker: `Agua · Estadística sobre el Suministro y Saneamiento del Agua · ${D.period}`,
+        figure: `${nf0.format(D.spain.litres)} litros`,
+        text: `de agua por persona y día gastan los hogares en España. En ${regionName(most.name)}, ${nf0.format(most.litres)}; en ${regionName(least.name)}, ${nf0.format(least.litres)}. Y el metro cúbico cuesta de ${euro.format(cheap.price)} € en ${regionName(cheap.name)} a ${euro.format(dear.price)} € en ${regionName(dear.name)}.`,
+        source: { url: D.url, table: D.table, label: `series de suministro de agua (tabla ${D.table} montada por FaroINE)` },
+      };
+    },
+    build: (W, ctx) => waterStory(W, ctx),
+  };
+
   // ---------- beam renderer ----------
   const VERT = `#version 300 es
 in vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
@@ -779,7 +906,7 @@ void main(){
     $("lab-kicker").textContent = head.kicker;
     $("lab-title").textContent = head.figure;
     $("lab-text").textContent = head.text;
-    $("lab-source").innerHTML = `Fuente: INE, <a href="${head.source.url}" rel="noopener">tabla ${head.source.table}</a>. Consultado con FaroINE el ${new Date(DATA.fetched).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })}.`;
+    $("lab-source").innerHTML = `Fuente: INE, <a href="${head.source.url}" rel="noopener">${head.source.label || "tabla " + head.source.table}</a>. Consultado con FaroINE el ${new Date(DATA.fetched).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })}.`;
     chartBox.replaceChildren();
     st.story = def.build(chartBox.clientWidth, { origin: () => toChart(origin()), wake: () => wake() });
     st.key = key; st.hover = null;
