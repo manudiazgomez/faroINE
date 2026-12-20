@@ -16,6 +16,8 @@ from typing import Any
 
 import httpx
 
+from faroine.series_index import NOTE as SERIES_NOTE, SeriesIndex, is_series_table
+
 BASE_URL = "https://servicios.ine.es/wstempus/js/ES"
 TABLE_URL = "https://www.ine.es/jaxiT3/Tabla.htm?t={table_id}"
 SERIES_URL = "https://www.ine.es/consul/serie.do?s={code}"
@@ -31,6 +33,8 @@ _GENERIC = {"encuesta", "estadistica", "estadisticas", "indice", "indices", "cue
 
 METADATA_TTL = 6 * 3600  # catalogue, tables, groups and values change rarely
 MAX_COMBINATIONS = 24  # requests made to cover several values of one variable
+MAX_SERIES_REQUESTS = 48  # series fetched one by one for a table built from the series index
+SERIES_CONCURRENCY = 8
 
 
 class IneError(Exception):
@@ -51,7 +55,8 @@ class _Cached:
 
 
 class IneClient:
-    def __init__(self, http: httpx.AsyncClient | None = None, base_url: str = BASE_URL):
+    def __init__(self, http: httpx.AsyncClient | None = None, base_url: str = BASE_URL,
+                 series_index: SeriesIndex | None = None):
         self._http = http or httpx.AsyncClient(
             timeout=httpx.Timeout(30.0, connect=10.0),
             headers={"User-Agent": "FaroINE/0.1"},
@@ -60,6 +65,8 @@ class IneClient:
         self._base = base_url.rstrip("/")
         self._cache: dict[str, _Cached] = {}
         self._locks: dict[str, asyncio.Lock] = {}
+        # tables FaroINE assembles from INE series, for operations INE has no tables for yet
+        self.series_index = series_index if series_index is not None else SeriesIndex.load()
 
     async def aclose(self) -> None:
         await self._http.aclose()
@@ -145,6 +152,9 @@ class IneClient:
             n = task.result()
             if n is not None:
                 tasks[task]["has_tables"] = n > 0
+                built = self.series_index.tables_for(tasks[task]["operation_id"]) if not n else []
+                if built:
+                    tasks[task]["series_tables"] = len(built)
 
     async def warm_tables(self, concurrency: int = 4) -> int:
         """Fetch every operation's table list into the cache, so searches never wait for INE.
@@ -171,6 +181,18 @@ class IneClient:
     async def tables(self, operation: str, query: str | None = None, limit: int = 30) -> dict[str, Any]:
         op = await self._resolve_operation(operation)
         rows = await self._cached_get(f"TABLAS_OPERACION/{op['Id']}") or []
+        built = self.series_index.tables_for(op["Id"]) if not rows else []
+        if built:
+            if query:
+                words = normalize(query).split()
+                built = [t for t in built if all(w in normalize(t["name"]) for w in words)]
+            return {
+                "operation": _operation_summary(op),
+                "total": len(built),
+                "source": "series_index",
+                "note": SERIES_NOTE,
+                "tables": [self.series_index.summary(t) for t in built[:limit]],
+            }
         if not rows:
             return {
                 "operation": _operation_summary(op),
@@ -218,8 +240,11 @@ class IneClient:
         return await self._cached_get(f"VALORES_GRUPOSTABLA/{table_id}/{group_id}") or []
 
     async def describe_table(
-        self, table_id: int, value_query: str | None = None, values_limit: int = 60
+        self, table_id: int | str, value_query: str | None = None, values_limit: int = 60
     ) -> dict[str, Any]:
+        if is_series_table(table_id):
+            return self.series_index.describe(str(table_id), value_query, values_limit)
+        table_id = _ine_table_id(table_id)
         groups = await self.groups(table_id)
         if not groups:
             raise IneError(f"Table {table_id} has no variables, or does not exist.")
@@ -284,6 +309,9 @@ class IneClient:
         date_to: str | None = None,
         max_series: int = 150,
     ) -> dict[str, Any]:
+        if is_series_table(table_id):
+            return await self._series_table_data(str(table_id), filters or {}, last, date_from, date_to)
+        table_id = _ine_table_id(table_id)
         combos, applied = await self.resolve_filters(table_id, filters or {})
         period = _period_params(last, date_from, date_to)
         results = await asyncio.gather(
@@ -308,6 +336,39 @@ class IneClient:
                 f"Showing {max_series} of {len(out)} series. Add filters (see describe_table) to narrow it."
             )
         return result
+
+    async def _series_table_data(
+        self, table_id: str, filters: dict[str, list[str | int]], last: int | None,
+        date_from: str | None, date_to: str | None,
+    ) -> dict[str, Any]:
+        """Figures of a table built from the series index: each series is fetched live from INE."""
+        table, chosen, applied = self.series_index.select(table_id, filters)
+        if not chosen:
+            raise IneError("No series match those filters. Use describe_table to see the values.")
+        if len(chosen) > MAX_SERIES_REQUESTS:
+            counts = ", ".join(f"'{var}' ({len(vals)} values)"
+                               for var, vals in self.series_index.variable_values(table) if len(vals) > 1)
+            raise IneError(
+                f"Those filters select {len(chosen)} series, each fetched separately from INE "
+                f"(at most {MAX_SERIES_REQUESTS}). Filter by more variables: {counts}."
+            )
+        period = _period_params(last, date_from, date_to)
+        sem = asyncio.Semaphore(SERIES_CONCURRENCY)
+
+        async def one(code: str) -> Any:
+            async with sem:
+                return await self._get(f"DATOS_SERIE/{code}", [("tip", "A"), *period])
+
+        results = await asyncio.gather(*(one(s["code"]) for s in chosen))
+        return {
+            "source": "INE (Instituto Nacional de Estadística), series assembled into a table by FaroINE",
+            "table_id": table["table_id"],
+            "name": table["name"],
+            "note": SERIES_NOTE,
+            "filters": applied,
+            "series_count": len(chosen),
+            "series": [_series_summary(s) for s in results if s],
+        }
 
     async def series_data(
         self, code: str, last: int | None = 12, date_from: str | None = None, date_to: str | None = None
@@ -335,6 +396,14 @@ def _operation_summary(op: dict[str, Any]) -> dict[str, Any]:
         "name": op.get("Nombre"),
         "description": desc[:300] + ("…" if len(desc) > 300 else ""),
     }
+
+
+def _ine_table_id(table_id: int | str) -> int:
+    try:
+        return int(str(table_id).strip())
+    except ValueError:
+        raise IneError(f"No table '{table_id}'. Table ids are numbers, or like 'S233-1' for tables "
+                       "built from series; list_tables gives them.") from None
 
 
 def _match_group(groups: list[dict[str, Any]], key: str | int) -> dict[str, Any]:

@@ -1,0 +1,46 @@
+# Rebuilds FaroINE's index of INE series for operations without tables, once a month.
+# Commits src/faroine/data/series_index.sqlite only when INE's series changed; that push makes
+# Railway deploy the new index. Run it by hand from the Actions tab with "Run workflow".
+name: Series index
+
+on:
+  schedule:
+    - cron: "17 4 1 * *"  # 04:17 UTC on the 1st of every month
+  workflow_dispatch:
+
+permissions:
+  contents: write  # to commit the rebuilt index
+
+concurrency:
+  group: series-index
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install FaroINE
+        run: pip install .
+
+      - name: Rebuild the index from INE's API
+        run: python scripts/build_series_index.py --out src/faroine/data/series_index.sqlite --summary "$RUNNER_TEMP/summary.txt"
+
+      - name: Commit the index if it changed
+        run: |
+          if [ ! -s "$RUNNER_TEMP/summary.txt" ]; then
+            echo "The index did not change."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/faroine/data/series_index.sqlite
+          git commit -m "$(cat "$RUNNER_TEMP/summary.txt")"
+          git pull --rebase origin main
+          git push origin HEAD:main

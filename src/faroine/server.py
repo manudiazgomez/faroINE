@@ -34,8 +34,10 @@ Usual path, often three calls:
    If a name does not match, the error lists the valid ones; describe_table shows them all.
 If you already know a series code (e.g. IPC251852), call get_series directly.
 INE lists some operations before it publishes their tables: find_operations marks them with
-has_tables: false. Prefer operations with tables; list_tables explains the empty ones and
-suggests related operations that have data.
+has_tables: false. For many of them FaroINE assembles tables from INE's official series
+(series_tables: n, table ids like 'S233-1'); they work the same way in describe_table and
+get_table_data, fetch each series live from INE, and should be cited as INE series. For the
+rest, list_tables explains why and suggests related operations that have data.
 
 Labels are in Spanish, as INE publishes them. Cite INE as the source and give the table
 or series URL included in every result.
@@ -103,14 +105,15 @@ async def list_tables(
 ) -> dict[str, Any]:
     """List the data tables of an INE operation, optionally filtered by words in their names.
 
-    For an operation without tables yet, explains why and suggests related operations that have them."""
+    For an operation INE has no tables for yet, lists tables FaroINE assembled from INE's series
+    (ids like 'S233-1'), or explains why there are none and suggests related operations."""
     return await client().tables(operation, query, limit)
 
 
 @mcp.tool(annotations=READ_ONLY)
 @_tool_errors
 async def describe_table(
-    table_id: Annotated[int, Field(description="Table id from list_tables.")],
+    table_id: Annotated[int | str, Field(description="Table id from list_tables: a number, or like 'S233-1'.")],
     value_query: Annotated[str | None, Field(description="Optional words to filter the values shown, e.g. 'Murcia'.")] = None,
     values_limit: Annotated[int, Field(ge=1, le=500)] = 60,
 ) -> dict[str, Any]:
@@ -121,7 +124,7 @@ async def describe_table(
 @mcp.tool(annotations=READ_ONLY)
 @_tool_errors
 async def get_table_data(
-    table_id: Annotated[int, Field(description="Table id from list_tables.")],
+    table_id: Annotated[int | str, Field(description="Table id from list_tables: a number, or like 'S233-1'.")],
     filters: Annotated[
         dict[str, list[str | int]] | None,
         Field(

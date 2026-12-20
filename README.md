@@ -16,6 +16,25 @@ each result names INE as the source and links to the INE table or series.
 - **Several values at once.** Ask for several regions in one call; FaroINE makes the
   requests INE's API needs and merges them.
 - **Date ranges or last N periods**, sorted oldest to newest.
+- **Tables for operations INE has no tables for yet.** Many operations INE lists as
+  "coming soon" already publish their data as individual series. FaroINE indexes those
+  series and groups them into tables (ids like `S233-1`), so they work with
+  `describe_table` and `get_table_data` like any other. The figures are fetched live from
+  INE and cited as INE series; once INE publishes its own tables, FaroINE uses those.
+
+## Series index
+
+`src/faroine/data/series_index.sqlite` holds the codes, names and variables of those
+series, never their figures. A GitHub Action ([series-index.yml](.github/workflows/series-index.yml))
+rebuilds it on the 1st of every month and commits it only if INE's series changed, which
+redeploys the server. To rebuild it by hand (about 10 minutes):
+
+```bash
+.venv/bin/python scripts/build_series_index.py
+```
+
+It indexes operations without tables whose series have figures from the last 10 years,
+and leaves out operations with 10,000 series or more (first names and surnames).
 
 ## Tools
 
