@@ -40,8 +40,8 @@ GEOGRAPHY = {349, 70, 115}  # Total Nacional, Comunidades y Ciudades Autónomas,
 TERRITORY = "Territorio"
 INDICATOR = "Indicador"
 VERSION = "Unidad y periodo"
-NOTE = ("Tabla montada por FaroINE a partir de series oficiales del INE: el INE aún no publica tablas "
-        "para esta operación. Las cifras se piden al INE en el momento; cita el INE y la URL de cada serie.")
+NOTE = ("El INE no ofrece tablas oficiales para esta operación, así que FaroINE las ha montado a partir de "
+        "series del INE. Las cifras se piden al INE en el momento; cita el INE como fuente y la URL de cada serie.")
 
 
 def is_series_table(table_id: Any) -> bool:
